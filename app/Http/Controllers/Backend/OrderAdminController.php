@@ -3,8 +3,14 @@
 namespace App\Http\Controllers\Backend;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Backend\ShippingCodeRequest;
+use App\Services\Shipping\ShipmentPulse;
+use App\Services\Shipping\ShippingUnavailable;
+use App\Services\ShippingService;
 use App\Models\OrderDetailModel;
 use App\Models\OrderModel;
+use Illuminate\Http\RedirectResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Facades\Crypt;
@@ -32,7 +38,7 @@ class OrderAdminController extends Controller
     public function checkForNewOrders()
     {
         $newOrdersCount = OrderModel::where('order_status', 0)
-            ->where('created_at', '>=', now()->subDay()) // Đơn hàng tạo trong 24 giờ qua
+            ->where('created_at', '>=', now()->subDay()) // Orders created in the last 24 hours
             ->count();
 
         return response()->json(['newOrders' => $newOrdersCount]);
@@ -138,7 +144,7 @@ class OrderAdminController extends Controller
             $pdf->loadHTML($this->print_order_convert($order_id));
             return $pdf->stream();
         } catch (DecryptException $e) {
-            // Xử lý khi giải mã thất bại
+            // The identifier could not be decrypted.
             $request->session();
             Session::flash('iconMessage', 'info');
             return redirect('admin/order')->with('message', 'Đơn hàng không tồn tại');
@@ -183,7 +189,7 @@ class OrderAdminController extends Controller
     {
         try {
             $order_id = Crypt::decrypt($encryptedOrderId);
-            $order = OrderModel::with(['orderDetail', 'Coupon'], ['orderDetail', 'User'])->find($order_id);
+            $order = OrderModel::with(['orderDetail', 'Coupon', 'User'])->find($order_id);
     
             if ($order == null) {
                 $request->session();
@@ -191,17 +197,207 @@ class OrderAdminController extends Controller
                 return redirect('admin/order')->with('message', 'Đơn hàng không tồn tại');
             }
     
-            $orderDetail = OrderDetailModel::where('order_id', $order_id)->get();
+            $orderDetail = OrderDetailModel::with('product')->where('order_id', $order_id)->get();
     
             return view("backend.pages.order.order_detail", compact('order', 'orderDetail'));
         } catch (DecryptException $e) {
-            // Xử lý khi giải mã thất bại
+            // The identifier could not be decrypted.
             $request->session();
             Session::flash('iconMessage', 'info');
             return redirect('admin/order')->with('message', 'Đơn hàng không tồn tại');
         }
     }
     
+
+    /**
+     * Hands the parcel to GHN.
+     *
+     * Behind a config flag rather than a permission: against the production
+     * host this books a courier who turns up at the shop, and that is not a
+     * mistake anyone should be one click away from.
+     */
+    /**
+     * A parcel leaves the warehouse for a confirmed order and nothing else. A
+     * cancelled one has already put its stock back and released its coupon,
+     * and a returned one is travelling the other way.
+     */
+    private function refuseUnlessConfirmed(OrderModel $order): ?RedirectResponse
+    {
+        if ($order->isConfirmed()) {
+            return null;
+        }
+
+        Session::flash('iconMessage', 'error');
+
+        return back()->with('message', 'Chỉ đơn hàng đã xác nhận mới gắn được vận đơn!');
+    }
+
+    public function bookShipment(string $order_id, ShippingService $shipping)
+    {
+        $order = OrderModel::with('orderDetail.product')->find($order_id);
+
+        if ($order == null) {
+            Session::flash('iconMessage', 'info');
+
+            return redirect('admin/order')->with('message', 'Đơn hàng không tồn tại');
+        }
+
+        if ($refusal = $this->refuseUnlessConfirmed($order)) {
+            return $refusal;
+        }
+
+        try {
+            $booking = $shipping->book($order);
+        } catch (ShippingUnavailable $e) {
+            Session::flash('iconMessage', 'error');
+
+            return back()->with('message', $e->getMessage());
+        }
+
+        Session::flash('iconMessage', 'success');
+
+        return back()->with('message', 'Đã tạo vận đơn '.$booking->code.'!');
+    }
+
+    public function cancelShipment(string $order_id, ShippingService $shipping)
+    {
+        $order = OrderModel::find($order_id);
+
+        if ($order == null) {
+            Session::flash('iconMessage', 'info');
+
+            return redirect('admin/order')->with('message', 'Đơn hàng không tồn tại');
+        }
+
+        try {
+            $shipping->cancelBooking($order);
+        } catch (ShippingUnavailable $e) {
+            Session::flash('iconMessage', 'error');
+
+            return back()->with('message', $e->getMessage());
+        }
+
+        Session::flash('iconMessage', 'success');
+
+        return back()->with('message', 'Đã huỷ vận đơn!');
+    }
+
+    /**
+     * Ties an order to the parcel the shop created on GHN.
+     *
+     * Until this is filled in a status callback has nothing to match on, so
+     * the timeline on the customer's order page stays empty.
+     */
+    public function updateShippingCode(ShippingCodeRequest $request, string $order_id)
+    {
+        $order = OrderModel::find($order_id);
+
+        if ($order == null) {
+            Session::flash('iconMessage', 'info');
+
+            return redirect('admin/order')->with('message', 'Đơn hàng không tồn tại');
+        }
+
+        if ($refusal = $this->refuseUnlessConfirmed($order)) {
+            return $refusal;
+        }
+
+        $code = trim((string) $request->input('order_shipping_code'));
+        $order->order_shipping_code = $code === '' ? null : $code;
+        $order->save();
+
+        Session::flash('iconMessage', 'success');
+
+        return back()->with('message', 'Cập nhật mã vận đơn thành công!');
+    }
+
+    /**
+     * Streams this order's shipment history to an open admin page.
+     *
+     * The browser never asks again: it opens one EventSource and is written to
+     * when GHN's callback moves the marker. The watching happens here, against
+     * the cache, so a page left open costs no database work.
+     */
+    public function shipmentStream(string $order_id, ShipmentPulse $pulse): StreamedResponse
+    {
+        $order = OrderModel::find($order_id);
+
+        if ($order == null) {
+            abort(404);
+        }
+
+        $giay = (int) config('services.ghn.stream_seconds', 60);
+
+        return response()->stream(function () use ($order_id, $pulse, $giay) {
+            $moc = $pulse->current((int) $order_id);
+
+            $this->sendShipmentEvent($order_id, $moc);
+
+            for ($i = 0; $i < $giay; $i++) {
+                if (connection_aborted()) {
+                    return;
+                }
+
+                sleep(1);
+                $moiNhat = $pulse->current((int) $order_id);
+
+                if ($moiNhat !== $moc) {
+                    $moc = $moiNhat;
+                    $this->sendShipmentEvent($order_id, $moc);
+
+                    continue;
+                }
+
+                // A comment line keeps proxies from closing an idle stream and
+                // is how a disconnected browser gets noticed.
+                echo ": .\n\n";
+                $this->flushStream();
+            }
+        }, 200, [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache, private',
+            'Connection' => 'keep-alive',
+            'X-Accel-Buffering' => 'no',
+        ]);
+    }
+
+    private function sendShipmentEvent(string $order_id, string $moc): void
+    {
+        // Re-read rather than reuse: the callback that moved the marker wrote
+        // the rows this render has to pick up.
+        $order = OrderModel::with('shipmentEvents')->find($order_id);
+
+        if ($order == null) {
+            return;
+        }
+
+        // Both halves, because a parcel cancelled on GHN's dashboard has to take
+        // its buttons away too, not merely gain a line of history.
+        $khoi = [
+            'vandon' => view('backend.pages.order.partials.shipping_actions', [
+                'order' => $order,
+            ])->render(),
+            'hanhtrinh' => view('components.shipment_timeline', [
+                'order' => $order,
+                'formHuy' => config('services.ghn.create_orders') ? 'form-huy-van-don' : null,
+                'hienVanDonCu' => true,
+            ])->render(),
+        ];
+
+        echo 'event: hanhtrinh'."\n";
+        echo 'id: '.$moc."\n";
+        echo 'data: '.json_encode($khoi, JSON_UNESCAPED_UNICODE)."\n\n";
+        $this->flushStream();
+    }
+
+    private function flushStream(): void
+    {
+        if (ob_get_level() > 0) {
+            ob_flush();
+        }
+
+        flush();
+    }
 
     /**
      * Update the specified resource in storage.
@@ -242,40 +438,15 @@ class OrderAdminController extends Controller
             $order_product_id = $request->input('order_product_id', []);
             $cou_val = $request->input('cou_val');
             // dd($cou_val);
-            foreach ($order_product_id as $pro_id) {
-                $product = ProductModel::find($pro_id);
-                $product_sale = $product->pro_price_sale;
-                $product_price = $product->pro_price;
-                $capital = $product->capital_price;
-                if($product_sale==0){
-                    $capital_price = $product_price - $capital;
-                    $now = Carbon::now('Asia/Ho_Chi_Minh')->toDateString();
-                    
-                    $quantitys = OrderDetailModel::where('pro_id', $pro_id)->get();
-                    foreach ($quantitys as $detail) {
-                        $qty = $detail->quantity;
-                    }
-                    $profitplus += $capital_price * $qty;
-                    $salesplus += $product_price * $qty;
-                    $orderTotal++;
-                } else{
-                    $capital_price = $product_sale - $capital;
-                    $now = Carbon::now('Asia/Ho_Chi_Minh')->toDateString();
-                    
-                    $quantitys = OrderDetailModel::where('pro_id', $pro_id)->get();
-                    foreach ($quantitys as $detail) {
-                        $qty = $detail->quantity;
-                    }
-                    $profitplus += $capital_price * $qty;
-                    $salesplus += $product_sale * $qty;
-                    $orderTotal++;
-                }
-                $profit = $profitplus - $cou_val;
-                $sales = $salesplus - $cou_val;
-                if($profit < 0){
-                    $profit = 0;
-                }
-            }            
+            foreach ($this->soldLines($order, $order_product_id) as $line) {
+                $salesplus += (int) $line->price * (int) $line->quantity;
+                $profitplus += ((int) $line->price - (int) $line->capital_price) * (int) $line->quantity;
+                $orderTotal++;
+            }
+
+            $profit = max(0, $profitplus - $cou_val);
+            $sales = $salesplus - $cou_val;
+            
             if($statistic_count>0){
                 $statistic_update = StatisticModel::where('order_date',$order_date)->first();
                 $statistic_update->sales = $statistic_update->sales + $sales;
@@ -297,39 +468,15 @@ class OrderAdminController extends Controller
             $orderTotal = 0;
             $order_product_id = $request->input('order_product_id', []);
             $cou_val = $request->input('cou_val');
-            foreach ($order_product_id as $pro_id) {
-                $product = ProductModel::find($pro_id);
-                $product_sale = $product->pro_price_sale;
-                $product_price = $product->pro_price;
-                $capital = $product->capital_price;
-                if($product_sale==0){
-                    $capital_price = $product_price - $capital;
-                    $now = Carbon::now('Asia/Ho_Chi_Minh')->toDateString();
-                    $quantitys = OrderDetailModel::where('pro_id', $pro_id)->get();
-                    foreach ($quantitys as $detail) {
-                        $qty = $detail->quantity;
-                    }
-                    $profitplus -= $capital_price * $qty;
-                    $salesplus -= $product_price * $qty;
-                    $orderTotal--;
-                } else{
-                    $capital_price = $product_sale - $capital;
-                    $now = Carbon::now('Asia/Ho_Chi_Minh')->toDateString();
-                    
-                    $quantitys = OrderDetailModel::where('pro_id', $pro_id)->get();
-                    foreach ($quantitys as $detail) {
-                        $qty = $detail->quantity;
-                    }
-                    $profitplus -= $capital_price * $qty;
-                    $salesplus -= $product_sale * $qty;
-                    $orderTotal--;
-                }
-                $profit = $profitplus + $cou_val;
-                $sales = $salesplus + $cou_val;
-                if($profit >= 0){
-                    $profit = 0;
-                }
-            }            
+            foreach ($this->soldLines($order, $order_product_id) as $line) {
+                $salesplus -= (int) $line->price * (int) $line->quantity;
+                $profitplus -= ((int) $line->price - (int) $line->capital_price) * (int) $line->quantity;
+                $orderTotal--;
+            }
+
+            $profit = min(0, $profitplus + $cou_val);
+            $sales = $salesplus + $cou_val;
+            
             if($statistic_count>0){
                 $statistic_update = StatisticModel::where('order_date',$order_date)->first();
                 $statistic_update->sales = $statistic_update->sales + $sales;
@@ -417,4 +564,21 @@ class OrderAdminController extends Controller
     public function exportorder_scv(){
         return Excel::download(new ExportOrder() , 'Đơn hàng.xlsx');
     }
+
+    /**
+     * The lines of this order, priced as they were sold.
+     *
+     * Never recompute revenue or profit from the product's current price: that is
+     * neither what the customer paid nor what the variant cost.
+     *
+     * @param  array<int, mixed>  $productIds  the products the form submitted, if any
+     * @return \Illuminate\Support\Collection<int, OrderDetailModel>
+     */
+    private function soldLines($order, array $productIds)
+    {
+        return OrderDetailModel::where('order_id', $order->order_id)
+            ->when($productIds !== [], fn ($lines) => $lines->whereIn('pro_id', $productIds))
+            ->get();
+    }
+
 }

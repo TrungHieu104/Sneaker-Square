@@ -5,6 +5,12 @@ namespace App\Http\Requests\Backend;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
+/**
+ * Rules for creating a product.
+ *
+ * See ColorRequest for why the unique rules had to change. ProductUpdateRequest
+ * extends this for the edit form, where the image is optional.
+ */
 class ProductRequest extends FormRequest
 {
     /**
@@ -16,6 +22,19 @@ class ProductRequest extends FormRequest
     }
 
     /**
+     * Capitalises the product name before it is checked.
+     *
+     * The controllers ran ucwords() on the name after validating and before
+     * saving, so the value checked for uniqueness was not the value stored.
+     */
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('pro_name')) {
+            $this->merge(['pro_name' => ucwords((string) $this->input('pro_name'))]);
+        }
+    }
+
+    /**
      * Get the validation rules that apply to the request.
      *
      * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array<mixed>|string>
@@ -23,12 +42,13 @@ class ProductRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'pro_name' => ['required','max: 255', Rule::unique('products', 'pro_name')->ignore(request()->id, 'pro_id')],
-            'pro_slug' => ['required','max: 255', Rule::unique('products', 'pro_slug')->ignore(request()->id, 'pro_id')],
-            'pro_code' => ['required', 'max: 50', Rule::unique('products', 'pro_code')->ignore(request()->id, 'pro_id')],
+            'pro_name' => ['required','max: 255', Rule::unique('products', 'pro_name')->ignore($this->editedProductId(), 'pro_id')],
+            'pro_slug' => ['required','max: 255', Rule::unique('products', 'pro_slug')->ignore($this->editedProductId(), 'pro_id')],
+            'pro_code' => ['required', 'max: 50', Rule::unique('products', 'pro_code')->ignore($this->editedProductId(), 'pro_id')],
             'capital_price' => ['required', 'numeric', 'min: 1', 'max: 9999999999', 'integer'],
             'pro_price' => ['required', 'numeric', 'min: 1', 'max: 9999999999', 'integer', 'gt:capital_price'],
             'pro_price_sale' => ['nullable', 'numeric', 'min: 0', 'max: 9999999999', 'integer', 'lt:pro_price'],
+            'pro_weight' => ['required', 'numeric', 'integer', 'min: 1', 'max: 50000'],
             'pro_img' => ['required', 'image'],
             'pro_SEO_title' => ['nullable', 'max: 255'],
             'pro_meta_keywords' => ['nullable', 'max: 2000'],
@@ -36,6 +56,18 @@ class ProductRequest extends FormRequest
             'pro_date' => ['required'],
             'cate_id' => ['required'],
         ];
+    }
+
+    /**
+     * The product being edited, or null when one is being created.
+     *
+     * `product` is the parameter Route::resource gives the product routes.
+     */
+    protected function editedProductId(): ?string
+    {
+        $id = $this->route('product');
+
+        return $id === null ? null : (string) $id;
     }
 
     public function messages() 
@@ -71,6 +103,12 @@ class ProductRequest extends FormRequest
             'pro_price_sale.max' => 'Giá giảm bán không dài hơn 10 kí tự!',
             'pro_price_sale.integer' => 'Giá giảm phải là số nguyên!',
             'pro_price_sale.lt' => 'Giá giảm phải thấp hơn giá bán!',
+
+            'pro_weight.required' => 'Vui lòng nhập cân nặng sản phẩm!',
+            'pro_weight.numeric' => 'Cân nặng không được nhập chữ!',
+            'pro_weight.integer' => 'Cân nặng phải là số nguyên!',
+            'pro_weight.min' => 'Cân nặng phải lớn hơn 0!',
+            'pro_weight.max' => 'Cân nặng không vượt quá 50000 gram!',
 
             'pro_img.required' => 'Vui lòng thêm hình ảnh cho sản phẩm!',
             'pro_img.image' => 'File không được hỗ trợ!',

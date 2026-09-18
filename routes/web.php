@@ -20,6 +20,8 @@ use App\Http\Controllers\Backend\AboutAdminController;
 use App\Http\Controllers\Backend\ContactFormController;
 
 use App\Http\Controllers\Frontend\AuthUserController;
+use App\Http\Controllers\Frontend\ShippingController;
+use App\Http\Controllers\Frontend\ShippingWebhookController;
 use App\Http\Controllers\Frontend\BlogController;
 use App\Http\Controllers\Frontend\CommentController;
 use App\Http\Controllers\Frontend\HomeController;
@@ -30,7 +32,7 @@ use App\Http\Controllers\Frontend\UserController;
 use App\Http\Controllers\Frontend\WishListController;
 use App\Http\Controllers\Frontend\DeliveryInfoController;
 use App\Http\Controllers\Frontend\SearchController;
-use App\Http\Controllers\Frontend\PaymentCheckoutController;
+use App\Http\Controllers\Frontend\PaymentCallbackController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Request;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
@@ -52,6 +54,15 @@ Route::fallback(function() {
     abort(404);
 });
 
+// Everything in this group is response-cached for 10 minutes at the bottom of
+// the file. Pages that show one person's own state — cart, checkout, orders,
+// account — and the payment callbacks are marked doNotCacheResponse, because a
+// cached copy of those is either somebody else's data or a callback that never
+// reaches the controller.
+// Where GHN reports a parcel moving. Outside the web group: a carrier
+// callback has no session and needs none.
+Route::post('/webhook/ghn/{token}', [ShippingWebhookController::class, 'ghn'])->name('webhook.ghn');
+
 Route::group(['middleware' => 'web'], function () {
 
     Route::get('/', [HomeController::class, 'index'])->name('home.page');
@@ -69,25 +80,32 @@ Route::group(['middleware' => 'web'], function () {
     Route::get('/tim-kiem', [SearchController::class, 'search'])->name('search.frontend');
 
     // Route Product WishList
-    Route::get('/san-pham-yeu-thich', [WishListController::class, 'index'])->name('product.wishlist');
+    Route::get('/san-pham-yeu-thich', [WishListController::class, 'index'])->name('product.wishlist')->middleware('doNotCacheResponse');
     Route::post('/them-san-pham-yeu-thich', [WishListController::class, 'store'])->name('product.wishlist_store');
     Route::post('/yeu-thich-total', [WishListController::class, 'count'])->name('product.wishlist_count');
     Route::post('/xoa-yeu-thich', [WishListController::class, 'destroy'])->name('product.wishlist_destroy');
 
     // Route Cart
-    Route::get('/gio-hang', [ProductController::class, 'cart'])->name('product.cart');
+    Route::get('/gio-hang', [ProductController::class, 'cart'])->name('product.cart')->middleware('doNotCacheResponse');
     Route::post('/them-san-pham/{pro_slug}', [ProductController::class, 'addPro'])->name('addProduct.cart');
     Route::post('/ma-giam-gia', [ProductController::class, 'checkCoupon'])->name('checkCoupon.cart');
     Route::post('/bo-ma-giam-gia', [ProductController::class, 'removeCoupon'])->name('removeCoupon.cart');
     Route::post('/xoa-san-pham/{pro_slug}', [ProductController::class, 'delPro'])->name('delProduct.cart');
-    Route::get('/xoa-gio-hang', [ProductController::class, 'delcart'])->name('del.cart');
-    Route::get('/gio-hang-trong', [ProductController::class, 'emptyCart'])->name('empty.cart');
+    Route::get('/xoa-gio-hang', [ProductController::class, 'delcart'])->name('del.cart')->middleware('doNotCacheResponse');
+    Route::get('/gio-hang-trong', [ProductController::class, 'emptyCart'])->name('empty.cart')->middleware('doNotCacheResponse');
 
     // Route Payment
-    Route::get('/thanh-toan', [ProductController::class, 'checkout'])->name('product.checkout');
+    Route::get('/thanh-toan', [ProductController::class, 'checkout'])->name('product.checkout')->middleware('doNotCacheResponse');
     Route::post('/thanh-toan', [ProductController::class, 'checkoutPOST'])->name('product.checkoutPOST');
-    Route::post('/token-delivery', [ProductController::class, 'getToken']);
-    Route::resource('dia-chi', (DeliveryInfoController::class))->names([
+    // The carrier, proxied. GHN's token stays on the server: it can create
+    // real shipments and read every order on the account.
+    Route::get('/van-chuyen/tinh-thanh', [ShippingController::class, 'provinces'])->name('shipping.provinces');
+    Route::get('/van-chuyen/quan-huyen', [ShippingController::class, 'districts'])->name('shipping.districts');
+    Route::get('/van-chuyen/phuong-xa', [ShippingController::class, 'wards'])->name('shipping.wards');
+    // The only one that costs a call to GHN per request, so it is kept to
+    // signed-in customers; the address lists are public reference data.
+    Route::post('/van-chuyen/bao-gia', [ShippingController::class, 'quote'])->name('shipping.quote')->middleware('auth');
+    Route::resource('dia-chi', (DeliveryInfoController::class))->middleware('doNotCacheResponse')->names([
         'index' => 'diachi.index',
         'create' => 'diachi.create',
         'store' => 'diachi.store',
@@ -97,13 +115,17 @@ Route::group(['middleware' => 'web'], function () {
         'destroy' => 'diachi.destroy',
     ]);
     Route::post('/dia-chi-selected', [DeliveryInfoController::class, 'deliInfoSelected'])->name('deliInfoSelected');
-    Route::get('/kiem-tra-trang-thai-dat-hang', [ProductController::class, 'processCheckout'])->name('process.checkout');
-    Route::get('/dat-hang-thanh-cong', [ProductController::class, 'successCheckout'])->name('success.checkout');
-    Route::get('/dat-hang-that-bai', [ProductController::class, 'failedCheckout'])->name('failed.checkout');
-    Route::get('/mail-don-hang', [ProductController::class, 'orderMail'])->name('orderMail.checkout');
-    Route::get('/don-hang/{order_code}', [ProductController::class, 'orderBill'])->name('orderBill.checkout');
+    // Where the payment gateways send the customer back. Every parameter is
+    // signature-checked in PaymentCallbackController before anything is acted on.
+    Route::get('/kiem-tra-trang-thai-dat-hang', [PaymentCallbackController::class, 'handleReturn'])->name('process.checkout')->middleware('doNotCacheResponse');
+    // The gateway's server-to-server notification, which arrives even when the
+    // customer closes the tab before being redirected back.
+    Route::post('/ipn-thanh-toan', [PaymentCallbackController::class, 'handleIpn'])->name('payment.ipn');
+    Route::get('/dat-hang-thanh-cong', [ProductController::class, 'successCheckout'])->name('success.checkout')->middleware('doNotCacheResponse');
+    Route::get('/dat-hang-that-bai', [ProductController::class, 'failedCheckout'])->name('failed.checkout')->middleware('doNotCacheResponse');
+    Route::get('/don-hang/{order_code}', [ProductController::class, 'orderBill'])->name('orderBill.checkout')->middleware('doNotCacheResponse');
     Route::patch('/don-hang/{order_code}', [ProductController::class, 'cancelOrder'])->name('cancelOrder');
-    Route::get('/in-don-hang/{order_code}', [ProductController::class, 'printBill'])->name('printBill.checkout');
+    Route::get('/in-don-hang/{order_code}', [ProductController::class, 'printBill'])->name('printBill.checkout')->middleware('doNotCacheResponse');
 
     // Route Blog
     Route::get('/bai-viet', [BlogController::class, 'index'])->name('blog.page');
@@ -133,7 +155,7 @@ Route::group(['middleware' => 'web'], function () {
     Route::get('/verified-email-register/{user}', [AuthUserController::class, 'verifiedRegister'])->name('verifed_register');
 
     // Info account user
-    Route::middleware(['auth'])->group(function () {
+    Route::middleware(['auth', 'doNotCacheResponse'])->group(function () {
         Route::resource('/thong-tin-tai-khoan', (UserController::class));
         Route::get('cap-nhat-mat-khau',[UserController::class ,'updatePass'])->name('user.update_pass');
         Route::get('thay-doi-mat-khau/{token}',[UserController::class ,'changePass'])->name('user.change_pass')->middleware('auth');
@@ -235,6 +257,9 @@ Route::group(['prefix' => 'admin', 'middleware' => 'admin.login'], function () {
     Route::post('/store-new-color', [ProductQuantityController::class, 'storeNewColor'])->name('stock.new.color')->middleware('permission:Quản trị Sản phẩm (Kho)');
     Route::put('/update-color/{color_id}', [ProductQuantityController::class, 'updateColor'])->name('stock.update.color')->middleware('permission:Quản trị Sản phẩm (Kho)');
     Route::delete('/delete-color/{color_id}', [ProductQuantityController::class, 'deleteColor'])->name('stock.delete.color')->middleware('permission:Quản trị Sản phẩm (Kho)');
+    Route::put('/update-variant-price/{quantity_id}', [ProductQuantityController::class, 'updatePrice'])->name('stock.update.price')->middleware('permission:Quản trị Sản phẩm (Kho)');
+    Route::post('/stock/{pro_slug}/variant', [ProductQuantityController::class, 'storeVariant'])->name('stock.variant.store')->middleware('permission:Quản trị Sản phẩm (Kho)');
+    Route::put('/stock/adjust/{quantity_id}', [ProductQuantityController::class, 'adjustStock'])->name('stock.adjust')->middleware('permission:Quản trị Sản phẩm (Kho)');
 
     // Danh mục sản phẩm
     Route::resource('product-category', (ProductCateController::class))->middleware('permission:Quản trị Sản phẩm');
@@ -339,6 +364,12 @@ Route::group(['prefix' => 'admin', 'middleware' => 'admin.login'], function () {
     Route::post('/update-order-qty', [OrderAdminController::class, 'update_order_qty'])->name('update.order')->middleware('permission:Quản trị Đơn hàng');
     Route::get('/order-print/{encryptedOrderId}',[OrderAdminController::class,'printOrder'])->name('order.print')->middleware('permission:Quản trị Đơn hàng');
     Route::post('/exportorder-csv', [OrderAdminController::class,'exportorder_scv'])->name('exportorder.scv');
+    Route::patch('/order/{order_id}/ma-van-don', [OrderAdminController::class, 'updateShippingCode'])->name('order.shipping_code')->middleware('permission:Quản trị Đơn hàng');
+    Route::post('/order/{order_id}/tao-van-don', [OrderAdminController::class, 'bookShipment'])->name('order.book_shipment')->middleware('permission:Quản trị Đơn hàng');
+    Route::post('/order/{order_id}/huy-van-don', [OrderAdminController::class, 'cancelShipment'])->name('order.cancel_shipment')->middleware('permission:Quản trị Đơn hàng');
+    // Server-sent events: the page is written to when GHN's callback lands, so
+    // nothing on the client polls.
+    Route::get('/order/{order_id}/hanh-trinh-stream', [OrderAdminController::class, 'shipmentStream'])->name('order.shipment_stream')->middleware('permission:Quản trị Đơn hàng');
 
     // Hình ảnh Slide
     Route::resource('promotion', (PromotionAdminController::class))->middleware('permission:Quản trị Slide');

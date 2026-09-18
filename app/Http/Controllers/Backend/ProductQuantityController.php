@@ -6,8 +6,10 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\View;
 use App\Http\Requests\Backend\ProductQuantityRequest;
+use App\Http\Requests\Backend\ProductVariantPriceRequest;
+use App\Http\Requests\Backend\StockAdjustRequest;
+use App\Http\Requests\Backend\StockVariantRequest;
 use App\Http\Requests\Backend\ColorRequest;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
@@ -40,7 +42,61 @@ class ProductQuantityController extends Controller
         $allProducts = Product::orderBy('pro_name','asc')->get();
         $allColor = Color::all();
         $allSize = Size::orderBy('size', 'asc')->get();
-        return view('backend.pages.product.stock.product_stock_create', compact('allProducts', 'allColor', 'allSize'));
+        $today = today()->toDateString();
+
+        return view('backend.pages.product.stock.product_stock_create', [
+            'allProducts' => $allProducts,
+            'allColor' => $allColor,
+            'allSize' => $allSize,
+            'today' => $today,
+            'currentPrices' => $this->currentPrices($allProducts),
+        ]);
+    }
+
+    /**
+     * What every product and every colour of it sells for right now, so the form's
+     * price boxes can show the figure a blank box stands in for.
+     *
+     * Prices are entered per colour, so one row of a colour speaks for all its
+     * sizes.
+     *
+     * @param  \Illuminate\Support\Collection<int, Product>  $products
+     * @return array<string, array<string, mixed>>
+     */
+    private function currentPrices($products): array
+    {
+        $byId = $products->keyBy('pro_id');
+        $prices = ['product' => [], 'variant' => []];
+
+        foreach ($products as $product) {
+            $prices['product'][$product->pro_id] = [
+                'price' => (int) $product->pro_price,
+                'sale' => (int) $product->pro_price_sale,
+                'capital' => (int) $product->capital_price,
+            ];
+        }
+
+        $variants = Quantity::select('pro_id', 'color_id', 'pro_price', 'pro_price_sale', 'capital_price')->get();
+
+        foreach ($variants as $variant) {
+            $product = $byId[$variant->pro_id] ?? null;
+            $key = $variant->pro_id . '-' . ($variant->color_id ?? 'none');
+
+            if (! $product || isset($prices['variant'][$key])) {
+                continue;
+            }
+
+            $prices['variant'][$key] = [
+                'price' => $variant->listPrice($product),
+                'sale' => $variant->salePrice($product),
+                'capital' => $variant->capitalPrice($product),
+                'own' => $variant->pro_price !== null
+                    || $variant->pro_price_sale !== null
+                    || $variant->capital_price !== null,
+            ];
+        }
+
+        return $prices;
     }
 
     /**
@@ -63,49 +119,22 @@ class ProductQuantityController extends Controller
     /**
      * Update color
      */
-    public function updateColor(Request $request, string $colorId) 
+    public function updateColor(ColorRequest $request, string $colorId)
     {
-        $input = $request->post();
         $color = Color::find($colorId);
-        $color_eng = ($request->has('color'))? $input['color']:"";
-        $color_vn = ($request->has('color_vn'))? mb_convert_case($input['color_vn'], MB_CASE_TITLE, "UTF-8"):"";
-        $rules = (new ColorRequest)->rules();
-        $messages = (new ColorRequest)->messages();
-        if (($color->color != $color_eng) && ($color->color_vn != $color_vn)){
-            $validation = Validator::make($input, $rules, $messages);
-            if ($validation->fails()) {
-                $request->session();
-                Session::flash('iconMessage', 'error');
-                return back()->with('message', 'Cập nhật màu sắc thất bại!');
-            }
-        } elseif ($color->color != $color_eng) {
-            $rule = [
-                'color' => 'required|unique:color',
-            ];
-            $validation = Validator::make($input, $rule, $messages);
-            $errors = $validation->errors();
-            if ($validation->fails()) {
-                $request->session();
-                Session::flash('iconMessage', 'error');
-                return back()->with('message', $errors->first());
-            }
-        } elseif ($color->color_vn != $color_vn) {
-            $rule = [
-                'color_vn' => 'required|unique:color',
-            ];
-            $validation = Validator::make($input, $rule, $messages);
-            $errors = $validation->errors();
-            if ($validation->fails()) {
-                $request->session();
-                Session::flash('iconMessage', 'error');
-                return back()->with('message', $errors->first());
-            }
+
+        if (! $color) {
+            Session::flash('iconMessage', 'error');
+
+            return back()->with('message', 'Không tìm thấy màu này!');
         }
-        
-        $color->color = $color_eng;
-        $color->color_vn = $color_vn;
+
+        $color->color = (string) $request->input('color');
+        $color->color_vn = (string) $request->input('color_vn');
         $color->save();
+
         Session::flash('iconMessage', 'success');
+
         return back()->with('message', 'Cập nhật màu sắc thành công!');
     }
 
@@ -126,167 +155,210 @@ class ProductQuantityController extends Controller
     }
 
     /**
-     * Store a newly created resource in storage.
+     * Receives stock. Prices are entered per colour rather than per size, so every
+     * size of a colour is stocked at the same price and cannot drift apart.
      */
-    public function store(Request $request)
+    public function store(ProductQuantityRequest $request)
     {
-        $input = $request->all();
-        $pro_id = ($request->has('pro_id'))? $input['pro_id']:"";
-        $quantity_date = ($request->has('quantity_date'))? $input['quantity_date']:"";
-        $pro_type = ($request->has('pro_type'))? (int)$input['pro_type']:0;
+        $proId = $request->input('pro_id');
+        $quantityDate = $request->input('quantity_date');
 
-        $rule = (new ProductQuantityRequest)->rules();
-        $message = (new ProductQuantityRequest)->messages();
+        if (! $request->hasVariants()) {
+            // Matched on the null colour and size, not on pro_id alone, or a
+            // product that also has coloured variants lands this delivery on
+            // whichever coloured row came back first.
+            $variant = Quantity::where('pro_id', $proId)
+                ->whereNull('size_id')
+                ->whereNull('color_id')
+                ->first()
+                ?? $this->newVariant($proId, null, null);
 
-        $q = Quantity::where('pro_id', $pro_id)->first();
-        if ($pro_type == 0) {
-            $rule += [
-                'quantityColorAndSize' => 'required',
-                'quantityColorAndSize.*' => 'gt:0'
-            ];
-            $message += [
-                'quantityColorAndSize.required' => 'Vui lòng nhập số lượng!',
-                'quantityColorAndSize.*' => 'Vui lòng nhập số lượng lớn hơn 0!',
-            ];
-            $validation = Validator::make($input, $rule, $message);
-            if ($validation->fails()) {
-                Session::flash('iconMessage', 'error');
-                return back()->with('message', 'Nhật hàng thất bại!')->withErrors($validation)->withInput();
+            $this->applyStock($variant, $quantityDate, (int) $request->input('quantityOthers'), [
+                'pro_price' => $request->input('priceOthers'),
+                'pro_price_sale' => $request->input('priceSaleOthers'),
+                'capital_price' => $request->input('capitalPriceOthers'),
+            ]);
+
+            Session::flash('iconMessage', 'success');
+
+            return back()->with('message', 'Nhập hàng thành công!');
+        }
+
+        $checkedColors = $request->input('color_id', []);
+        $checkedSizes = $request->input('size_id', []);
+        $quantities = $request->input('quantityColorAndSize', []);
+
+        foreach ($checkedColors as $colorId) {
+            if (! array_key_exists($colorId, $quantities)) {
+                continue;
             }
 
-            if (is_null($q)) {
-                if (isset($input['color_id']) && is_array($input['color_id']) && count($input['color_id']) > 0) {
-                    $checkedColor = $request->input('color_id', []);
-                    $quantities = $request->input('quantityColorAndSize', []);
+            $prices = [
+                'pro_price' => $request->input('priceColor.' . $colorId),
+                'pro_price_sale' => $request->input('priceSaleColor.' . $colorId),
+                'capital_price' => $request->input('capitalPriceColor.' . $colorId),
+            ];
 
-                    foreach ($checkedColor as $value) {
-                        if (array_key_exists($value, $quantities)) {
-                            if (isset($input['size_id']) && is_array($input['size_id']) && count($input['size_id']) > 0) {
-                                foreach ($input['size_id'] as $size) {
-                                    $quan = new Quantity;
-                                    $quan->pro_id = $pro_id;
-                                    $quan->quantity_date = $quantity_date;
-                                    $quan->size_id = $size;
-                                    $quan->color_id = $value;
-                                    $quan->quantity = $quantities[$value];
-                                    $quan->save();
-                                }
-                            } else {
-                                $quan = new Quantity;
-                                $quan->pro_id = $pro_id;
-                                $quan->quantity_date = $quantity_date;
-                                $quan->color_id = $value;
-                                $quan->quantity = $quantities[$value];
-                                $quan->save();
-                            }
-                        }
-                    }
-                    Session::flash('iconMessage', 'success');
-                    return redirect()->back()->with('message', 'Nhập hàng thành công');
-                }
-            } else {
-                if (isset($input['color_id']) && is_array($input['color_id']) && count($input['color_id']) > 0) {
-                    $checkedColor = $request->input('color_id', []);
-                    $quantities = $request->input('quantityColorAndSize', []);
-                    $checkedSize = $request->input('size_id', []);
+            // With no sizes ticked, the colour alone is the variant.
+            foreach ($checkedSizes ?: [null] as $sizeId) {
+                $variant = Quantity::where('pro_id', $proId)
+                    ->where('size_id', $sizeId)
+                    ->where('color_id', $colorId)
+                    ->first()
+                    ?? $this->newVariant($proId, $sizeId, $colorId);
 
-                    foreach ($checkedColor as $value) {
-                        if (isset($input['size_id']) && is_array($input['size_id']) && count($input['size_id']) > 0) {
-                            foreach ($checkedSize as $size) {
-                                $quanId = Quantity::where('pro_id', $pro_id)
-                                                    -> where('color_id', $value)
-                                                    -> where('size_id', $size)
-                                                    -> value('quantity_id');
-                                if (array_key_exists($value, $quantities)) {
-                                    $quanSizeColor = Quantity::find($quanId);
-                                    if (!is_null($quanSizeColor)) {
-                                        $quanSizeColor = Quantity::where('pro_id', $pro_id)
-                                                                -> where('color_id', $value)
-                                                                -> where('size_id', $size)
-                                                                -> first();
-                                        $quanSizeColor->pro_id = $pro_id;
-                                        $quanSizeColor->quantity_date = $quantity_date;
-                                        $quanSizeColor->size_id = $size;
-                                        $quanSizeColor->color_id = $value;
-                                        $quanSizeColor->quantity += $quantities[$value];
-                                        $quanSizeColor->save();
-                                    } else {
-                                        $quanSizeColor = new Quantity;
-                                        $quanSizeColor->pro_id = $pro_id;
-                                        $quanSizeColor->quantity_date = $quantity_date;
-                                        $quanSizeColor->size_id = $size;
-                                        $quanSizeColor->color_id = $value;
-                                        $quanSizeColor->quantity = $quantities[$value];
-                                        $quanSizeColor->save();
-                                    }
-                                }
-                            }
-                        } else {
-                            $quanId = Quantity::where('pro_id', $pro_id)->where('color_id', $value)->value('quantity_id');
-                            if (array_key_exists($value, $quantities)) {
-                                $quanColor = Quantity::find($quanId);
-                                if (!is_null($quanColor)) {
-                                    $quanColor = Quantity::where('pro_id', $pro_id)->where('color_id', $value)->first();
-                                    $quanColor->pro_id = $pro_id;
-                                    $quanColor->quantity_date = $quantity_date;
-                                    $quanColor->color_id = $value;
-                                    $quanColor->quantity += $quantities[$value];
-                                    $quanColor->save();
-                                } else {
-                                    $quanColor = new Quantity;
-                                    $quanColor->pro_id = $pro_id;
-                                    $quanColor->quantity_date = $quantity_date;
-                                    $quanColor->color_id = $value;
-                                    $quanColor->quantity = $quantities[$value];
-                                    $quanColor->save();
-                                }
-                            }
-                        }
-                    }
-                    Session::flash('iconMessage', 'success');
-                    return back()->with('message', 'Nhập hàng thành công');
-                }
+                $this->applyStock($variant, $quantityDate, (int) $quantities[$colorId], $prices);
             }
         }
 
-        if ($pro_type == 1) {
-            $quantity = ($request->has('quantityOthers'))? $input['quantityOthers']:"";
+        Session::flash('iconMessage', 'success');
 
-            $rule += ['quantityOthers' => 'required|gt:0'];
-            $message += [
-                'quantityOthers.required' => 'Vui lòng nhập số lượng!',
-                'quantityOthers.gt' => 'Vui lòng nhập số lượng lớn hơn 0!'
-            ];
-            $validation = Validator::make($input, $rule, $message);
-            if ($validation->fails()) {
-                Session::flash('iconMessage', 'error');
-                return back()->with('message', 'Nhật hàng thất bại!')->withErrors($validation)->withInput();
-            }
+        return back()->with('message', 'Nhập hàng thành công');
+    }
 
-            if (is_null($q)) {
-                $quan = new Quantity;
-                $quan->pro_id = $pro_id;
-                $quan->quantity_date = $quantity_date;
-                $quan->quantity = $quantity;
-                $quan->save();
-                Session::flash('iconMessage', 'success');
-                return back()->with('message', 'Nhập hàng thành công!');
-            } else {
-                $quan = Quantity::where('pro_id', $pro_id)->first();
-                $quan->pro_id = $pro_id;
-                $quan->quantity_date = $quantity_date;
-                $quan->quantity += $quantity;
-                $quan->save();
-                Session::flash('iconMessage', 'success');
-                return back()->with('message', 'Nhập hàng thành công!');
+    private function newVariant(string $proId, $sizeId, $colorId): Quantity
+    {
+        $variant = new Quantity;
+        $variant->pro_id = $proId;
+        $variant->size_id = $sizeId;
+        $variant->color_id = $colorId;
+        $variant->quantity = 0;
+
+        return $variant;
+    }
+
+    /**
+     * Adds the delivery to a variant and records the prices it came in at.
+     *
+     * A blank price box leaves the variant's price alone. Clearing a price is done
+     * on the stock screen, where blank means "follow the product" instead.
+     *
+     * @param  array<string, mixed>  $prices
+     */
+    private function applyStock(Quantity $variant, string $quantityDate, int $quantity, array $prices): void
+    {
+        $variant->quantity_date = $quantityDate;
+        $variant->quantity += $quantity;
+
+        foreach ($prices as $column => $value) {
+            if ($value !== null && $value !== '') {
+                $variant->{$column} = (int) $value;
             }
         }
+
+        $variant->save();
+    }
+
+    /**
+     * Changes the price of a variant already in stock.
+     *
+     * A blank box clears the variant's own price — the opposite of what blank means
+     * when receiving stock.
+     */
+    public function updatePrice(ProductVariantPriceRequest $request, string $quantityId)
+    {
+        $variant = Quantity::find($quantityId);
+
+        if (! $variant) {
+            Session::flash('iconMessage', 'error');
+
+            return back()->with('message', 'Không tìm thấy sản phẩm này trong kho!');
+        }
+
+        foreach (['pro_price', 'pro_price_sale', 'capital_price'] as $column) {
+            $value = $request->input($column);
+            $variant->{$column} = ($value === null || $value === '') ? null : (int) $value;
+        }
+
+        $variant->save();
+
+        Session::flash('iconMessage', 'success');
+
+        return back()->with('message', 'Cập nhật giá thành công!');
+    }
+
+    /**
+     * Adds one variant to a product that already has stock.
+     *
+     * The intake form stocks the product of every size and colour ticked at once,
+     * which is the wrong shape for filling a single gap — one size, one colour.
+     */
+    public function storeVariant(StockVariantRequest $request, string $proSlug)
+    {
+        $proId = Product::where('pro_slug', $proSlug)->value('pro_id');
+
+        if ($proId == null) {
+            Session::flash('iconMessage', 'error');
+
+            return back()->with('message', 'Sản phẩm không tồn tại!');
+        }
+
+        $variant = $this->newVariant($proId, $request->identifier('size_id'), $request->identifier('color_id'));
+        $variant->quantity_date = $request->input('quantity_date');
+        $variant->quantity = (int) $request->input('quantity');
+
+        foreach (['pro_price', 'pro_price_sale', 'capital_price'] as $column) {
+            $variant->{$column} = $request->identifier($column);
+        }
+
+        $variant->save();
+
+        Session::flash('iconMessage', 'success');
+
+        return back()->with('message', 'Thêm biến thể thành công!');
+    }
+
+    /**
+     * Moves one variant's stock up or down.
+     *
+     * Prices are not touched: the row has its own form for those.
+     */
+    public function adjustStock(StockAdjustRequest $request, string $quantityId)
+    {
+        $variant = Quantity::find($quantityId);
+
+        if (! $variant) {
+            Session::flash('iconMessage', 'error');
+
+            return back()->with('message', 'Không tìm thấy sản phẩm này trong kho!');
+        }
+
+        $amount = (int) $request->input('quantity');
+
+        if ($request->reducing()) {
+            // The `>= $amount` guard lives in the statement, so a sale landing at
+            // the same moment cannot take the row negative between the check the
+            // request ran and this write.
+            $affected = Quantity::where('quantity_id', $variant->quantity_id)
+                ->where('quantity', '>=', $amount)
+                ->decrement('quantity', $amount);
+
+            if ($affected === 0) {
+                Session::flash('iconMessage', 'error');
+
+                return back()->with('message', 'Tồn kho vừa thay đổi, hãy thử lại!');
+            }
+
+            Session::flash('iconMessage', 'success');
+
+            return back()->with('message', 'Giảm tồn kho thành công!');
+        }
+
+        // Incremented in the statement rather than read and written back, so two
+        // deliveries booked at once cannot lose one another.
+        $variant->increment('quantity', $amount, [
+            'quantity_date' => $request->input('quantity_date'),
+        ]);
+
+        Session::flash('iconMessage', 'success');
+
+        return back()->with('message', 'Nhập thêm hàng thành công!');
     }
 
     /**
      * Display the specified resource.
      */
-    public function show(string $proSlug = '')
+    public function show(Request $request, string $proSlug = '')
     {
         $proId = Product::where('pro_slug', $proSlug)->value('pro_id');
 
@@ -295,18 +367,94 @@ class ProductQuantityController extends Controller
             return redirect()->route('product.index')->with('message', 'Sản phẩm không tồn tại');
         }
 
-        $allQuantity = Quantity::where('pro_id', $proId)
+        $rows = Quantity::where('pro_id', $proId);
+
+        // The redirect below has to fire on a product with no stock at all, never
+        // on a filter that simply matched nothing.
+        if (! (clone $rows)->exists()) {
+            Session::flash('iconMessage', 'info');
+
+            return redirect(route('stock.create'))->with('message', 'Chưa có hàng trong kho!');
+        }
+
+        $filters = [
+            'size_id' => $request->input('size_id'),
+            'color_id' => $request->input('color_id'),
+            'price' => $request->input('price'),
+            'stock' => $request->input('stock'),
+        ];
+
+        $allQuantity = $this->filterStock(
+                                Quantity::with(['getProducts', 'getSize', 'getColor'])->where('pro_id', $proId),
+                                $filters,
+                            )
                                 -> orderBy('quantity_date', 'desc')
                                 -> orderBy('color_id', 'asc')
                                 -> orderBy('size_id', 'asc')
-                                -> paginate(20);
+                                -> paginate(20)
+                                -> withQueryString();
 
-        if (is_null($allQuantity[0])) {
-            Session::flash('iconMessage', 'info');
-            return redirect(route('stock.create'))->with('message', 'Chưa có hàng trong kho!');
-        } else {
-            return view('backend.pages.product.stock.product_stock', compact('allQuantity'));
+        return view('backend.pages.product.stock.product_stock', [
+            'allQuantity' => $allQuantity,
+            'product' => Product::find($proId),
+            'filters' => $filters,
+            'today' => today()->toDateString(),
+            // The add form offers every size and colour, not only the ones already
+            // stocked — a variant that exists is not one you can add.
+            'allSize' => Size::orderBy('size', 'asc')->get(),
+            'allColor' => Color::orderBy('color_vn', 'asc')->get(),
+            // Which columns the table draws is a property of the product, not of
+            // whatever the filter left behind, or the table would change shape
+            // under the person using it.
+            'hasSize' => (clone $rows)->whereNotNull('size_id')->exists(),
+            'hasColor' => (clone $rows)->whereNotNull('color_id')->exists(),
+            'sizeOptions' => Size::whereIn('size_id', (clone $rows)->distinct()->pluck('size_id'))
+                                ->orderBy('size', 'asc')->get(),
+            'colorOptions' => Color::whereIn('color_id', (clone $rows)->distinct()->pluck('color_id'))
+                                ->orderBy('color_vn', 'asc')->get(),
+        ]);
+    }
+
+    /**
+     * Narrows the stock listing.
+     *
+     * "Có giá riêng" asks about the variant's own columns, not the price it ends up
+     * selling at: a variant priced the same as its product still counts, because
+     * clearing it would matter the next time the product's price moves.
+     *
+     * @param  array<string, mixed>  $filters
+     */
+    private function filterStock($query, array $filters)
+    {
+        if ($filters['size_id'] !== null && $filters['size_id'] !== '') {
+            $query->where('size_id', $filters['size_id']);
         }
+
+        if ($filters['color_id'] !== null && $filters['color_id'] !== '') {
+            $query->where('color_id', $filters['color_id']);
+        }
+
+        if ($filters['price'] === 'own') {
+            $query->where(function ($sub) {
+                $sub->whereNotNull('pro_price')
+                    ->orWhereNotNull('pro_price_sale')
+                    ->orWhereNotNull('capital_price');
+            });
+        }
+
+        if ($filters['price'] === 'inherited') {
+            $query->whereNull('pro_price')->whereNull('pro_price_sale')->whereNull('capital_price');
+        }
+
+        if ($filters['stock'] === 'in') {
+            $query->where('quantity', '>', 0);
+        }
+
+        if ($filters['stock'] === 'out') {
+            $query->where('quantity', 0);
+        }
+
+        return $query;
     }
 
     /**

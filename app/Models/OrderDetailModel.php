@@ -14,8 +14,11 @@ class OrderDetailModel extends Model
     protected $fillable = [
         'pro_name',
         'size',
+        'size_id',
         'color',
+        'color_id',
         'price',
+        'capital_price',
         'quantity',
         'order_id',
         'pro_id'

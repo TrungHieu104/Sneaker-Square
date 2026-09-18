@@ -17,7 +17,7 @@
                                     <label for="path" class="form-label">Đường dẫn</label>
                                     <input type="text" class="form-control" id="path-update-{{$product->pro_id}}" value="{{ $product->pro_slug }}" name="pro_slug" readonly />
                                     <div class="mb-1">
-                                        <small class="text-lowercase">{{route('product.detail', '')}}/<small class="fw-bold" id="url-slug-update-{{$product->pro_id}}">{{ $product->pro_slug }}</small> </small>
+                                        <small class="text-lowercase">{{url('/san-pham')}}/<small class="fw-bold" id="url-slug-update-{{$product->pro_id}}">{{ $product->pro_slug }}</small> </small>
                                     </div>
                                 </div>
                             </div>
@@ -51,7 +51,10 @@
                                 </div>   
             
                                 <div class="col">
-                                    <label for="title" class="form-label">Giá bán</label>
+                                    <div class="d-flex align-items-center gap-1 mb-2">
+                                        <label for="title" class="form-label mb-0">Giá bán</label>
+                                        @include('backend.components.field_hint', ['text' => 'Giá mặc định của sản phẩm. Biến thể nào cần bán khác giá thì đặt riêng ở màn hình kho.'])
+                                    </div>
                                     <div class="input-group">
                                         <input type="text" class="form-control" name="pro_price" value="{{ $product->pro_price }}"/>
                                         <span class="input-group-text">VNĐ</span>
@@ -64,6 +67,12 @@
                                         <input type="text" class="form-control" name="pro_price_sale" value="{{ $product->pro_price_sale }}"/>
                                         <span class="input-group-text">VNĐ</span>
                                     </div>
+                                </div>
+                            </div>
+
+                            <div class="row mb-3">
+                                <div class="col">
+                                    @include('backend.components.weight_field', ['value' => $product->pro_weight, 'uid' => $product->pro_id, 'showErrors' => false])
                                 </div>
                             </div>
 
