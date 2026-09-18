@@ -83,8 +83,7 @@
                                             @csrf 
                                             @method('DELETE')
                                             <button type='submit' onclick="return confirm('Bạn muốn xóa mục này trong kho?')"
-                                                    class="btn btn-danger btn-sm ms-1"
-                                                    {{ $quantity->quantity != 0 ? 'disabled':'' }}>
+                                                    class="btn btn-danger btn-sm ms-1">
                                                 <i class="fas fa-trash"></i>
                                             </button>
                                         </form>

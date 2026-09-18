@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Exception;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Facades\Log;
 
 class LoginGoogle extends Controller
 {
@@ -72,7 +73,7 @@ class LoginGoogle extends Controller
 
     public function redirectToGoogle()
     {
-        return Socialite::driver('google')->redirect();
+        return Socialite::driver('google')->stateless()->redirect();
     }
         
     /**
@@ -83,22 +84,29 @@ class LoginGoogle extends Controller
     public function handleGoogleCallback()
     {
         try {
-            $user = Socialite::driver('google')->user();
+            $user = Socialite::driver('google')->stateless()->user();
+            
             $findUser = UserModel::where('google_id', $user->id)->first();
             $duplicateEmails = UserModel::where('email', $user->email)->whereNull('google_id')->first();
-            if($duplicateEmails){
-                Session::flash('iconMessage','error');
-                return redirect(route('user.login'))
-                ->with('message','Tài khoản Google đã tồn tại');
-            }
-            elseif($findUser){
+
+            if ($findUser) {
                 // Chỉ cập nhật tên, không ghi đè ảnh user đã tự đổi
                 $findUser->name = $user->name;
                 $findUser->save();
 
                 Auth::login($findUser);
                 return redirect()->intended(route('home.page'));
-            }else{
+            } elseif ($duplicateEmails) {
+                // Tự động liên kết tài khoản Google với tài khoản đã tồn tại qua email
+                $duplicateEmails->google_id = $user->id;
+                if (empty($duplicateEmails->user_img) && $user->avatar) {
+                    $duplicateEmails->user_img = $user->avatar;
+                }
+                $duplicateEmails->save();
+
+                Auth::login($duplicateEmails);
+                return redirect()->intended(route('home.page'));
+            } else {
                 $newUser = UserModel::create([
                     'name'      => $user->name,
                     'email'     => $user->email,
@@ -110,7 +118,14 @@ class LoginGoogle extends Controller
                 return redirect()->intended(route('home.page'));
             } 
         } catch (Exception $e) {
-            dd($e->getMessage());
+            Log::error('Google Login Error: ' . $e->getMessage(), [
+                'file' => $e->getFile(),
+                'line' => $e->getLine()
+            ]);
+
+            Session::flash('iconMessage', 'error');
+            return redirect(route('user.login'))
+                ->with('message', 'Đăng nhập Google thất bại: ' . $e->getMessage());
         }
     }
 }

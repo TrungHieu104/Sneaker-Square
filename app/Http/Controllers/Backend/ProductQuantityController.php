@@ -334,7 +334,7 @@ class ProductQuantityController extends Controller
         if ($quan == null) {
             $request->session();
             Session::flash('iconMessage', 'info');
-            back()->with('message', 'Không tồn tại sản phẩm này trong kho!');
+            return back()->with('message', 'Không tồn tại sản phẩm này trong kho!');
         }
         $quan->delete();
         Session::flash('iconMessage', 'success');
