@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
+use Illuminate\Database\Eloquent\Casts\Attribute;
+
 class OrderModel extends Model
 {
     use HasFactory;
@@ -87,9 +89,36 @@ class OrderModel extends Model
         'order_delivered_at' => 'datetime',
         'order_completed_at' => 'datetime',
         'order_payment_time' => 'datetime',
-        'order_status' => OrderStatus::class,
         'order_refund_required' => 'boolean',
     ];
+
+    protected function orderStatus(): Attribute
+    {
+        return Attribute::make(
+            get: function ($value) {
+                if ($value === null) {
+                    return OrderStatus::New;
+                }
+
+                if ($value instanceof OrderStatus) {
+                    return $value;
+                }
+
+                $status = OrderStatus::tryFrom((string) $value);
+                if ($status !== null) {
+                    return $status;
+                }
+
+                $legacyMap = OrderStatus::legacyMap();
+                if (is_numeric($value) && isset($legacyMap[(int) $value])) {
+                    return OrderStatus::from($legacyMap[(int) $value]);
+                }
+
+                return OrderStatus::New;
+            },
+            set: fn ($value) => $value instanceof OrderStatus ? $value->value : $value
+        );
+    }
 
     /**
      * How the customer paid, as the bill and the confirmation email say it.
