@@ -35,7 +35,7 @@ class ProductController extends Controller
         private readonly UserEventLog $events,
     ) {
         $this->shareStorefrontLayout();
-        View::share('keyword', $request->input('keyword'));
+        View::share('keyword', $this->queryText($request, 'keyword'));
     }
 
     public function index(Request $request, ShoeSizeMemory $sizeMemory)
@@ -46,10 +46,11 @@ class ProductController extends Controller
         $this->applySort($getAllProduct, $filters->sort);
 
         $found = $getAllProduct->count();
-        $this->recordBrowsing($request, $filters->keyword ?? '', $found);
+        $this->recordBrowsing($request, $filters->keyword ?? '', $filters->sort, $found);
 
         if ($found === 0) {
             Session::flash('iconMessage', 'info');
+            $this->events->markReturning();
 
             return redirect()->back()->with('message', 'Không tìm thấy sản phẩm nào.');
         }
@@ -90,9 +91,9 @@ class ProductController extends Controller
      * The search and the sort the listing was asked for, once per listing
      * rather than once per page of it.
      */
-    private function recordBrowsing(Request $request, string $keyword, int $found): void
+    private function recordBrowsing(Request $request, string $keyword, ?string $sort, int $found): void
     {
-        if ((int) $request->input('page', 1) > 1) {
+        if ((int) $request->input('page', 1) > 1 || $this->events->isReturning()) {
             return;
         }
 
@@ -100,9 +101,9 @@ class ProductController extends Controller
             $this->events->record(UserEventModel::SEARCH, ['meta' => ['keyword' => $keyword, 'results' => $found]]);
         }
 
-        if ($request->filled('sort')) {
+        if ($sort !== null && $sort !== '') {
             $this->events->record(UserEventModel::FILTER, ['meta' => [
-                'sort' => (string) $request->input('sort'),
+                'sort' => $sort,
                 'category' => $request->route('cate_slug'),
             ]]);
         }
@@ -123,6 +124,26 @@ class ProductController extends Controller
             'z-a' => $products->orderBy('pro_name', 'DESC'),
             default => null,
         };
+    }
+
+    /**
+     * One person opening the page: not a machine, and not the page they were
+     * already on coming back after an add to cart.
+     */
+    private function countView(Request $request, Product $product): void
+    {
+        if ($this->events->visitorId() === null || $this->events->isReturning()) {
+            return;
+        }
+
+        $product->pro_views++;
+        $product->save();
+        // A visit that came from a recommendation says which block, so the
+        // block's clicks can be counted. A link passed on to someone who was
+        // never offered it is an ordinary visit.
+        $source = Recommender::URL_SOURCES[(string) $this->queryText($request, 'tu')] ?? null;
+        $source = $source && $this->events->wasOffered((int) $product->pro_id, $source) ? $source : null;
+        $this->events->record(UserEventModel::VIEW_PRODUCT, ['pro_id' => $product->pro_id] + ($source ? ['meta' => ['source' => $source]] : []));
     }
 
     public function detail(Request $request, string $proSlug = '')
@@ -148,12 +169,7 @@ class ProductController extends Controller
             ])
             ->where('pro_id', $proId)
             ->first();
-        $detailProduct->pro_views++;
-        $detailProduct->save();
-        // A visit that came from a recommendation says which block, so the
-        // block's clicks can be counted.
-        $source = Recommender::URL_SOURCES[(string) $request->query('tu')] ?? null;
-        $this->events->record(UserEventModel::VIEW_PRODUCT, ['pro_id' => $proId] + ($source ? ['meta' => ['source' => $source]] : []));
+        $this->countView($request, $detailProduct);
 
         $getColor = Quantity::select('pro_id', 'products_quantity.color_id', 'color')
             ->where('pro_id', $proId)

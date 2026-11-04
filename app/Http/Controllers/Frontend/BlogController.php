@@ -151,7 +151,7 @@ class BlogController extends Controller
     public function search(Request $request)
     {
         $perpage = 8;
-        $keywords = trim(strip_tags($request->input('keywords', '')));
+        $keywords = trim(strip_tags((string) $this->queryText($request, 'keywords')));
         $listNews = [];
         if ($keywords != '') {
             $listNews = News::where('news_hidden', 1)

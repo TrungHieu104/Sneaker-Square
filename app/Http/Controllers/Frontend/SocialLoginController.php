@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Frontend;
 
+use App\Actions\LogOutCustomerAction;
 use App\Actions\SignInWithProviderAction;
 use App\Exceptions\SocialSignInRefused;
 use App\Http\Controllers\Controller;
@@ -58,7 +59,13 @@ class SocialLoginController extends Controller
         }
 
         try {
-            Auth::login($signIn->execute($config, $this->driver($provider)->user()));
+            $user = $signIn->execute($config, $this->driver($provider)->user());
+
+            if ($user->isDisabled()) {
+                return $this->backToLogin(LogOutCustomerAction::DISABLED_MESSAGE);
+            }
+
+            Auth::login($user);
 
             return redirect()->intended(route('home.page'));
         } catch (SocialSignInRefused $e) {

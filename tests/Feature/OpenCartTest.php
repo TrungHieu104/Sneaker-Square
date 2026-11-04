@@ -12,6 +12,7 @@ use App\Services\CartReminders\OpenCartBoard;
 use App\Services\ShopSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
@@ -229,6 +230,7 @@ class OpenCartTest extends TestCase
             && $mail->reminder->is($offer));
         (new CartReminderMail($offer))->assertSeeInHtml($coupon->coupon_code);
 
+        Auth::logout();
         $this->get(route('cart.restore', $offer->token))->assertRedirect(route('product.cart'));
 
         $this->assertSame($coupon->coupon_id, session('coupon_data')->coupon_id);

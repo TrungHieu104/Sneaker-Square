@@ -16,7 +16,17 @@ class CartReminderMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
+    // A mail server's bad minute should not cost the customer the email.
+    public int $tries = 3;
+
+    public int $backoff = 300;
+
     public function __construct(public CartReminderModel $reminder) {}
+
+    public function failed(): void
+    {
+        $this->reminder->withdraw();
+    }
 
     public function envelope(): Envelope
     {

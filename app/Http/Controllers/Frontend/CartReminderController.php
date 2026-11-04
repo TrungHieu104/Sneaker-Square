@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Controllers\Frontend\Concerns\SharesStorefrontLayout;
 use App\Models\CartReminderModel;
 use App\Services\CartReminders\CartRestorer;
+use App\Services\UserEventLog;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,15 +26,22 @@ class CartReminderController extends Controller
     // A transparent 1×1 GIF.
     private const PIXEL = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
+    public function __construct(private readonly UserEventLog $events) {}
+
     public function restore(string $token, Request $request, CartRestorer $restorer): RedirectResponse
     {
-        $restored = $restorer->restore($this->reminder($token), $request->session());
+        $reminder = $this->reminder($token);
 
-        Session::flash('iconMessage', $restored > 0 ? 'success' : 'info');
+        // Link scanners in mail systems open every link: that is not the customer.
+        if ($this->events->isAutomated()) {
+            return redirect()->route('product.cart');
+        }
 
-        return redirect()->route('product.cart')->with('message', $restored > 0
-            ? 'Giỏ hàng của bạn đã được khôi phục.'
-            : 'Rất tiếc, các sản phẩm trong giỏ đã hết hàng hoặc ngừng bán.');
+        $restoration = $restorer->restore($reminder, $request->session());
+
+        Session::flash('iconMessage', $restoration->icon());
+
+        return redirect()->route('product.cart')->with('message', $restoration->message());
     }
 
     /**
@@ -42,7 +50,9 @@ class CartReminderController extends Controller
      */
     public function opened(string $token): Response
     {
-        CartReminderModel::where('token', $token)->whereNull('opened_at')->update(['opened_at' => now()]);
+        if (! $this->events->isAutomated()) {
+            CartReminderModel::where('token', $token)->whereNull('opened_at')->update(['opened_at' => now()]);
+        }
 
         return response(base64_decode(self::PIXEL), 200, [
             'Content-Type' => 'image/gif',

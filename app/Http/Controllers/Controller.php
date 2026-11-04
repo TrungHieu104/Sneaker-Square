@@ -13,6 +13,17 @@ class Controller extends BaseController
 {
     use AuthorizesRequests, ValidatesRequests;
 
+    /**
+     * A query parameter as text. An array from `?keyword[]=x`, or bytes that are
+     * not UTF-8, are nobody's search and read as not given.
+     */
+    protected function queryText(Request $request, string $key): ?string
+    {
+        $value = $request->input($key);
+
+        return is_string($value) && mb_check_encoding($value, 'UTF-8') ? $value : null;
+    }
+
     protected function performSearch($model, $keyword, $searchableFields)
     {
         return $model->when($keyword, function ($query) use ($keyword, $searchableFields) {

@@ -268,11 +268,11 @@ class UserEventLoggingTest extends TestCase
         $product = $this->makeProduct(slug: 'giay-beacon');
 
         $this->asVisitor()->post(route('events.beacon'), [
-            'type' => Event::SELECT_VARIANT, 'pro_id' => $product->pro_id, 'size_id' => 1, 'color_id' => 2,
+            'type' => Event::SELECT_VARIANT, 'pro_id' => $product->pro_id, 'size_id' => 1, 'color_id' => 1,
         ])->assertNoContent();
 
         $event = Event::firstOrFail();
-        $this->assertSame([Event::SELECT_VARIANT, 1, 2], [$event->event_type, (int) $event->size_id, (int) $event->color_id]);
+        $this->assertSame([Event::SELECT_VARIANT, 1, 1], [$event->event_type, (int) $event->size_id, (int) $event->color_id]);
     }
 
     public function test_beacon_khong_nhan_su_kien_phai_ghi_o_server(): void

@@ -3,6 +3,9 @@
 namespace App\Services\Analytics;
 
 use App\Models\UserEventModel;
+use App\Services\SearchKeyword;
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\LazyCollection;
@@ -13,7 +16,8 @@ use Illuminate\Support\LazyCollection;
  *
  * A day is always rebuilt whole: its rows are deleted and written again in one
  * transaction, which makes a second run over the same day a no-op rather than
- * a double count.
+ * a double count. A purchase is counted only while it stands, so a day is built
+ * again when an order bought on it is cancelled or its goods come back.
  */
 class EventAggregator
 {
@@ -47,14 +51,50 @@ class EventAggregator
             $this->variants($from, $to, $date);
             $this->searches($from, $to, $date);
             $this->recommendations($from, $to, $date);
+            $this->takeOutReturnedLines($from, $to, $date);
+
+            DB::table('event_daily_runs')->updateOrInsert(['day' => $date], ['built_at' => now()]);
         });
+    }
+
+    /**
+     * Days whose figures an order has died on since they were built.
+     *
+     * @return list<string>
+     */
+    public function staleDays(): array
+    {
+        $built = DB::table('event_daily_runs')->pluck('built_at', 'day');
+
+        return DB::table('user_events as e')
+            ->joinSub(DeadOrders::deaths(), 'd', 'd.order_id', '=', 'e.order_id')
+            ->where('e.event_type', UserEventModel::PURCHASE)
+            ->selectRaw('DATE(e.created_at) as day, MAX(d.died_at) as died_at')
+            ->groupByRaw('DATE(e.created_at)')
+            ->orderBy('day')
+            ->get()
+            ->filter(fn (object $row) => ! $built->has($row->day) || Carbon::parse($row->died_at)->gte(Carbon::parse($built[$row->day])))
+            ->pluck('day')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * The row is a sale unless it is a purchase on an order that has since died.
+     */
+    private function standing(Builder $events): Builder
+    {
+        return $events->where(fn (Builder $row) => $row
+            ->where('event_type', '!=', UserEventModel::PURCHASE)
+            ->orWhereNull('order_id')
+            ->orWhereNotIn('order_id', DeadOrders::ids()));
     }
 
     private function totals(Carbon $from, Carbon $to, string $date): void
     {
         DB::table('event_daily_totals')->insertUsing(
             ['day', 'event_type', 'events', 'sessions'],
-            DB::table('user_events')
+            $this->standing(DB::table('user_events'))
                 ->whereBetween('created_at', [$from, $to])
                 ->selectRaw('? as day, event_type, COUNT(*) as events, COUNT(DISTINCT session_id) as sessions', [$date])
                 ->groupBy('event_type'),
@@ -64,23 +104,24 @@ class EventAggregator
     private function variants(Carbon $from, Carbon $to, string $date): void
     {
         // A cart or purchase row may stand for several pairs; everything else
-        // is one look at one product.
-        $quantity = DB::getQueryGrammar()->wrap('meta->quantity');
+        // is one look at one product. The log holds what it was sent, including
+        // a negative quantity from a forged request, and the column is unsigned.
+        $quantity = 'COALESCE('.DB::getQueryGrammar()->wrap('meta->quantity').', 1)';
 
         DB::table('event_daily_variants')->insertUsing(
             ['day', 'event_type', 'pro_id', 'size_id', 'color_id', 'events', 'quantity'],
-            DB::table('user_events')
+            $this->standing(DB::table('user_events'))
                 ->whereBetween('created_at', [$from, $to])
                 ->whereIn('event_type', self::PRODUCT_EVENTS)
                 ->whereNotNull('pro_id')
-                ->selectRaw("? as day, event_type, pro_id, size_id, color_id, COUNT(*) as events, SUM(COALESCE($quantity, 1)) as quantity", [$date])
+                ->selectRaw("? as day, event_type, pro_id, size_id, color_id, COUNT(*) as events, SUM(CASE WHEN $quantity > 0 THEN $quantity ELSE 0 END) as quantity", [$date])
                 ->groupBy('event_type', 'pro_id', 'size_id', 'color_id'),
         );
     }
 
     /**
-     * Keywords are grouped case-blind in PHP, since SQLite's lower() leaves
-     * Vietnamese capitals alone.
+     * Keywords are cleaned and grouped in PHP, since SQLite's lower() leaves
+     * Vietnamese capitals alone. Rows logged before the cleaning are cleaned too.
      */
     private function searches(Carbon $from, Carbon $to, string $date): void
     {
@@ -92,7 +133,7 @@ class EventAggregator
             ->select(['event_id', 'meta'])
             ->lazyById(1000, 'event_id')
             ->each(function (UserEventModel $event) use (&$groups, $date) {
-                $keyword = mb_substr(mb_strtolower(trim((string) ($event->meta['keyword'] ?? ''))), 0, self::KEYWORD_LENGTH);
+                $keyword = mb_substr(SearchKeyword::forReport((string) ($event->meta['keyword'] ?? '')), 0, self::KEYWORD_LENGTH);
 
                 if ($keyword === '') {
                     return;
@@ -151,6 +192,38 @@ class EventAggregator
     }
 
     /**
+     * Goods the shop has back, from orders the rest of which still stand.
+     */
+    private function takeOutReturnedLines(Carbon $from, Carbon $to, string $date): void
+    {
+        $bought = DB::table('user_events')
+            ->where('event_type', UserEventModel::PURCHASE)
+            ->whereBetween('created_at', [$from, $to])
+            ->whereNotNull('order_id')
+            ->select('order_id');
+
+        foreach (DeadOrders::returnedLines($bought) as $line) {
+            $row = DB::table('event_daily_variants')
+                ->where('day', $date)
+                ->where('event_type', UserEventModel::PURCHASE)
+                ->where('pro_id', $line->pro_id)
+                ->where('size_id', $line->size_id)
+                ->where('color_id', $line->color_id);
+            $current = (clone $row)->first();
+
+            if ($current === null) {
+                continue;
+            }
+
+            $events = (int) $current->events - ((int) $line->returned >= (int) $line->bought ? 1 : 0);
+
+            $events > 0
+                ? $row->update(['events' => $events, 'quantity' => max(0, (int) $current->quantity - (int) $line->returned)])
+                : $row->delete();
+        }
+    }
+
+    /**
      * @return LazyCollection<int, UserEventModel>
      */
     private function dayOf(string $type, Carbon $from, Carbon $to): LazyCollection
@@ -173,14 +246,24 @@ class EventAggregator
         $found = [];
 
         foreach (array_chunk($sessions, 500) as $chunk) {
-            UserEventModel::query()
+            $rows = UserEventModel::query()
                 ->whereIn('event_type', [UserEventModel::ADD_CART, UserEventModel::PURCHASE])
+                ->where(fn (EloquentBuilder $row) => $row
+                    ->where('event_type', '!=', UserEventModel::PURCHASE)
+                    ->orWhereNull('order_id')
+                    ->orWhereNotIn('order_id', DeadOrders::ids()))
                 ->whereIn('session_id', $chunk)
                 ->whereBetween('created_at', [$from, $to])
-                ->get(['event_id', 'session_id', 'pro_id', 'event_type'])
-                ->each(function (UserEventModel $event) use (&$found) {
+                ->get(['event_id', 'session_id', 'pro_id', 'size_id', 'color_id', 'order_id', 'event_type']);
+            $returned = DeadOrders::returnedLines($rows->pluck('order_id')->filter()->unique()->values()->all());
+
+            foreach ($rows as $event) {
+                $line = $returned[DeadOrders::lineKey($event->order_id, $event->pro_id, $event->size_id, $event->color_id)] ?? null;
+
+                if ($event->event_type !== UserEventModel::PURCHASE || $line === null || (int) $line->returned < (int) $line->bought) {
                     $found[$event->session_id.'|'.$event->pro_id][$event->event_type][] = $event->event_id;
-                });
+                }
+            }
         }
 
         return $found;

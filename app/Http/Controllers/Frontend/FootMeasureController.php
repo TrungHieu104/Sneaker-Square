@@ -62,8 +62,7 @@ class FootMeasureController extends Controller
             $user->save();
         }
 
-        // Kept for a guest too, and for the moment a guest logs in before the
-        // account has a size of its own.
+        // Kept for a guest too: ShoeSizeMemory hands it to the account at login.
         $request->session()->put(ShoeSizeMemory::SESSION_KEY, $size);
 
         return response()->json(['size' => $size]);

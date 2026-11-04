@@ -16,7 +16,17 @@ class CampaignMail extends Mailable implements ShouldQueue
 {
     use Queueable, SerializesModels;
 
+    // A mail server's bad minute should not cost the customer the email.
+    public int $tries = 3;
+
+    public int $backoff = 300;
+
     public function __construct(public CampaignRecipientModel $recipient) {}
+
+    public function failed(): void
+    {
+        $this->recipient->withdraw();
+    }
 
     public function envelope(): Envelope
     {

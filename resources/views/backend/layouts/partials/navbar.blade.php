@@ -138,7 +138,7 @@
             <li class="nav-item navbar-dropdown dropdown-user dropdown">
                 <a class="nav-link dropdown-toggle hide-arrow" href="javascript:void(0);" data-bs-toggle="dropdown">
                     <div class="avatar avatar-online">
-                        <img onerror="this.src='/uploads/img_error3.png'" src="{{asset(Auth::user()->user_img)}}" class="w-100 h-100 rounded-circle border" alt="{{Auth::user()->name}}"  width="50px">
+                        <img onerror="this.src='/uploads/img_error3.png'" src="{{ Auth::user()->user_img ? asset(Auth::user()->user_img) : '/uploads/img_error3.png' }}" class="w-100 h-100 rounded-circle border" alt="{{Auth::user()->name}}"  width="50px">
                     </div>
                 </a>
                 <ul class="dropdown-menu dropdown-menu-end">
@@ -147,7 +147,7 @@
                             <div class="d-flex">
                                 <div class="flex-shrink-0 me-3">
                                     <div class="avatar avatar-online">
-                                        <img onerror="this.src='/uploads/img_error3.png'" src="{{asset(Auth::user()->user_img)}}" class="w-100 h-100 rounded-circle border" alt="{{Auth::user()->name}}"  width="50px">
+                                        <img onerror="this.src='/uploads/img_error3.png'" src="{{ Auth::user()->user_img ? asset(Auth::user()->user_img) : '/uploads/img_error3.png' }}" class="w-100 h-100 rounded-circle border" alt="{{Auth::user()->name}}"  width="50px">
                                     </div>
                                 </div>
                                 <div class="flex-grow-1">

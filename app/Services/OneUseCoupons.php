@@ -13,6 +13,14 @@ class OneUseCoupons
     private const CODE_RANDOM_LENGTH = 6;
 
     /**
+     * Takes back a coupon whose email never went out, unless it was used anyway.
+     */
+    public function discard(?int $couponId): void
+    {
+        CouponModel::withTrashed()->where('coupon_id', $couponId)->where('coupon_used', 0)->forceDelete();
+    }
+
+    /**
      * A code made for one email alone, whose use can be traced back to it. Given
      * an owner, CartPricingService refuses it to any other account.
      *

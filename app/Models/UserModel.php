@@ -59,6 +59,15 @@ class UserModel extends Authenticatable
         'password' => 'hashed',
     ];
 
+    /**
+     * An admin turned this account off: it can neither sign in nor be written to.
+     */
+    public function isDisabled(): bool
+    {
+        // Null on a model just created: the column's default has not been read back.
+        return $this->user_status !== null && (int) $this->user_status === 0;
+    }
+
     /** @return HasOne<CustomerSegmentModel, $this> */
     public function segment(): HasOne
     {

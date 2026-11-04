@@ -202,7 +202,11 @@ class PersonalisationTest extends TestCase
 
     public function test_bam_vao_goi_y_ghi_nguon_tren_luot_xem(): void
     {
-        $this->product('duoc-goi-y');
+        $product = $this->product('duoc-goi-y');
+        Event::create([
+            'session_id' => self::VISITOR, 'event_type' => Event::RECOMMEND, 'pro_id' => $product->pro_id,
+            'meta' => ['source' => 'similar', 'pro_ids' => [(int) $product->pro_id]], 'created_at' => now(),
+        ]);
 
         $this->asVisitor()->get(route('product.detail', ['duoc-goi-y', 'tu' => 'goi-y']))->assertOk();
         $this->asVisitor()->get(route('product.detail', ['duoc-goi-y', 'tu' => 'linh-tinh']))->assertOk();

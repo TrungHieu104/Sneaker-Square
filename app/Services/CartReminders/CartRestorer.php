@@ -2,8 +2,11 @@
 
 namespace App\Services\CartReminders;
 
+use App\Enums\OrderStatus;
 use App\Models\CartReminderModel;
+use App\Models\OrderModel;
 use App\Services\CartPricingService;
+use App\Services\ShopSettings;
 use Illuminate\Contracts\Session\Session;
 
 /**
@@ -15,16 +18,19 @@ class CartRestorer
     public function __construct(
         private readonly CartLines $lines,
         private readonly CartPricingService $pricing,
+        private readonly ShopSettings $settings,
     ) {}
 
     /**
      * Merged into whatever the session cart already holds; a pair in both
      * keeps the larger quantity rather than adding the two.
-     *
-     * @return int the number of lines restored
      */
-    public function restore(CartReminderModel $reminder, Session $session): int
+    public function restore(CartReminderModel $reminder, Session $session): CartRestoration
     {
+        if ($this->expired($reminder)) {
+            return new CartRestoration(expired: true);
+        }
+
         $reminder->clicked_at ??= now();
         $reminder->opened_at ??= $reminder->clicked_at;
         $reminder->save();
@@ -57,10 +63,30 @@ class CartRestorer
 
         $subtotal = array_sum(array_map(fn (array $item) => (int) $item['pro_price'] * (int) $item['quantity'], $cart));
 
-        if ($reminder->coupon && $this->pricing->couponIsUsable($reminder->coupon, $subtotal)) {
+        $couponUsable = $this->pricing->couponIsUsable($reminder->coupon, $subtotal);
+
+        if ($couponUsable) {
             $session->put('coupon_data', $reminder->coupon);
         }
 
-        return count($sellable);
+        return new CartRestoration(
+            restored: count($sellable),
+            someMissing: $this->lines->pairs($sellable) < $this->lines->pairs($reminder->lines),
+            couponLost: $reminder->coupon_id !== null && ! $couponUsable,
+        );
+    }
+
+    /**
+     * An old email stays in the inbox long after its cart has stopped meaning
+     * anything: the customer has since bought, or the cart is older than any
+     * reminder would be sent for. A cancelled order bought nothing.
+     */
+    private function expired(CartReminderModel $reminder): bool
+    {
+        return $reminder->sent_at->lt(now()->subDays($this->settings->cartReminder()['max_age_days']))
+            || OrderModel::where('user_id', $reminder->user_id)
+                ->where('created_at', '>=', $reminder->sent_at)
+                ->where('order_status', '!=', OrderStatus::Cancelled)
+                ->exists();
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Actions;
 
+use App\Exceptions\CheckoutTotalChanged;
 use App\Exceptions\InsufficientStockException;
 use App\Models\CouponModel;
 use App\Models\DeliveryInfoModel;
@@ -31,6 +32,8 @@ class PlaceOrderAction
 {
     public const PAY_FROM_WALLET = 'wallet';
 
+    private const DEADLOCK_ATTEMPTS = 3;
+
     public function __construct(
         private readonly CartPricingService $pricing,
         private readonly ShippingService $shipping,
@@ -40,10 +43,11 @@ class PlaceOrderAction
 
     /**
      * @param  array<int, array<string, mixed>>  $cart  the cart held in the session
-     * @param  array{payment: string, note_customer: ?string}  $meta
+     * @param  array{payment: string, note_customer: ?string, checkout_token?: ?string, expected_goods?: ?int, expected_shipping?: ?int}  $meta
      *
      * @throws InsufficientStockException when a variant no longer has enough stock
      * @throws InsufficientBalance when paying from a wallet that cannot cover it
+     * @throws CheckoutTotalChanged when the order no longer costs what the customer was shown
      */
     public function execute(
         UserModel $user,
@@ -66,9 +70,21 @@ class PlaceOrderAction
             throw new InsufficientStockException('Giỏ hàng');
         }
 
+        $this->holdToWhatWasShown($summary, $meta);
+
+        // A deadlock between two customers is the database asking for a retry,
+        // not something either of them should see.
         return DB::transaction(function () use ($user, $address, $meta, $summary, $quote) {
+            // Taken before the order row: inserting the order locks the coupon
+            // shared through its foreign key, and two of those waiting to
+            // upgrade is a deadlock.
+            if ($summary['coupon']) {
+                $this->holdCoupon($summary['coupon']);
+            }
+
             $order = new OrderModel;
             $order->order_code = $this->generateOrderCode();
+            $order->checkout_token = $meta['checkout_token'] ?? null;
             $order->order_name = $address->info_name;
             $order->order_phone = $address->info_phone;
             $order->order_email = $address->info_email;
@@ -127,7 +143,24 @@ class PlaceOrderAction
             }
 
             return $order;
-        });
+        }, self::DEADLOCK_ATTEMPTS);
+    }
+
+    /**
+     * @param  array{subtotal: int, discount: int, shipping: int}  $summary
+     * @param  array{expected_goods?: ?int, expected_shipping?: ?int}  $meta
+     *
+     * @throws CheckoutTotalChanged
+     */
+    private function holdToWhatWasShown(array $summary, array $meta): void
+    {
+        $shown = ['expected_goods' => $summary['subtotal'] - $summary['discount'], 'expected_shipping' => $summary['shipping']];
+
+        foreach ($shown as $field => $amount) {
+            if (isset($meta[$field]) && $meta[$field] !== $amount) {
+                throw new CheckoutTotalChanged;
+            }
+        }
     }
 
     /**
@@ -206,11 +239,21 @@ class PlaceOrderAction
     }
 
     /**
-     * Consumes one use of a coupon, again atomically.
+     * Locks the coupon for this order and makes sure a use is still left: the
+     * last one may have gone since the summary was worked out, and the price
+     * the customer was shown went with it.
      *
-     * Running out mid-checkout does not fail the order: the customer keeps the
-     * discount they were shown, the counter simply stops at zero.
+     * @throws CheckoutTotalChanged
      */
+    private function holdCoupon(CouponModel $coupon): void
+    {
+        $left = CouponModel::where('coupon_id', $coupon->coupon_id)->lockForUpdate()->value('coupon_quantity');
+
+        if ((int) $left <= 0) {
+            throw new CheckoutTotalChanged;
+        }
+    }
+
     private function consumeCoupon(CouponModel $coupon): void
     {
         CouponModel::where('coupon_id', $coupon->coupon_id)

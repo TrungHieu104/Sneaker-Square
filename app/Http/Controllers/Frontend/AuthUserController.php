@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Frontend;
 
+use App\Actions\LogOutCustomerAction;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Frontend\Concerns\SharesStorefrontLayout;
 use App\Http\Requests\Frontend\Authuser\LoginRequest;
@@ -41,14 +42,19 @@ class AuthUserController extends Controller
     {
         $remember = $request->boolean('remember');
 
-        // "Remember me" is Laravel's own long-lived token now. It used to write
-        // the customer's password into a cookie for 24 hours and print it back
-        // into the form's value attribute — the password itself was the
-        // remember-me token, sitting in the browser in readable form.
-        if (auth()->attempt(
-            ['email' => $request->input('email'), 'password' => $request->input('password')],
-            $remember
-        )) {
+        $credentials = ['email' => $request->input('email'), 'password' => $request->input('password')];
+
+        // Asked after the password, so the answer tells a stranger nothing about
+        // which addresses have accounts.
+        if (auth()->validate($credentials) && auth()->getLastAttempted()?->isDisabled()) {
+            Session::flash('iconMessage', 'error');
+
+            return back()->with('message', LogOutCustomerAction::DISABLED_MESSAGE);
+        }
+
+        // "Remember me" is Laravel's own long-lived token: the password never
+        // leaves the server.
+        if (auth()->attempt($credentials, $remember)) {
             // The address is safe to keep so the field comes back filled in.
             $remember
                 ? Cookie::queue('email', $request->input('email'), 1440)
@@ -100,9 +106,9 @@ class AuthUserController extends Controller
         return redirect()->back()->with('message', 'Xác nhận email thành công');
     }
 
-    public function logout()
+    public function logout(LogOutCustomerAction $logOut)
     {
-        auth()->guard('web')->logout();
+        $logOut->execute();
 
         return redirect(route('user.login'));
     }

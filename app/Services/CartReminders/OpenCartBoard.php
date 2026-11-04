@@ -12,6 +12,7 @@ use App\Models\UserModel;
 use App\Services\ShopSettings;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The carts customers have left open, as the admin sees them, and which of
@@ -21,7 +22,7 @@ use Illuminate\Support\Collection;
  * already run out on, who opened one of them, and whose cart is large enough
  * for the discount to pay for itself. Someone who never opens the emails will
  * not open the coupon either, and one who gets a coupon every time learns to
- * wait for it, hence the cooldown.
+ * wait for it, hence the cooldown, which a campaign's coupon starts as well.
  */
 class OpenCartBoard
 {
@@ -43,7 +44,7 @@ class OpenCartBoard
     ) {}
 
     /**
-     * @return list<array{cart: AbandonedCart, user: UserModel, lines: list<array{product: ProductModel, size_id: ?int, color_id: ?int, size: ?string, color: ?string, quantity: int, price: int}>, value: int, reminders: Collection<int, CartReminderModel>, optedOut: bool, lastOffer: ?Carbon, reasons: list<string>, minOrder: int, segment: ?CustomerSegment, suggestedPercent: ?int}>
+     * @return list<array{cart: AbandonedCart, user: UserModel, lines: list<array{product: ProductModel, size_id: ?int, color_id: ?int, size: ?string, color: ?string, quantity: int, price: int}>, value: int, reminders: Collection<int, CartReminderModel>, optedOut: bool, lastOffer: ?Carbon, lastCampaign: ?Carbon, reasons: list<string>, minOrder: int, segment: ?CustomerSegment, suggestedPercent: ?int}>
      */
     public function rows(string $sort = self::SORT_VALUE, bool $suggestedOnly = false): array
     {
@@ -52,10 +53,13 @@ class OpenCartBoard
         $userIds = array_map(fn (AbandonedCart $cart) => $cart->userId, $carts);
 
         $users = UserModel::whereIn('user_id', $userIds)->get()->keyBy('user_id');
-        $reminders = CartReminderModel::whereIn('cart_key', array_map(fn (AbandonedCart $cart) => $cart->key, $carts))
-            ->get()
-            ->groupBy('cart_key');
+        $reminders = CartReminderModel::whereIn('user_id', $userIds)->get()->groupBy('user_id');
         $lastOffers = CartReminderModel::where('step', CartReminderModel::OFFER)
+            ->whereIn('user_id', $userIds)
+            ->groupBy('user_id')
+            ->selectRaw('user_id, max(sent_at) as last_sent')
+            ->pluck('last_sent', 'user_id');
+        $lastCampaigns = DB::table('campaign_recipients')
             ->whereIn('user_id', $userIds)
             ->groupBy('user_id')
             ->selectRaw('user_id, max(sent_at) as last_sent')
@@ -67,7 +71,10 @@ class OpenCartBoard
         foreach ($carts as $cart) {
             $sellable = $this->lines->sellable($cart->lines);
             // A plain collection: Eloquent's only() and except() go by primary key.
-            $sent = ($reminders->get($cart->key) ?? collect())->keyBy('step')->toBase();
+            $sent = ($reminders->get($cart->userId) ?? collect())
+                ->filter(fn (CartReminderModel $reminder) => $cart->owns($reminder))
+                ->keyBy('step')
+                ->toBase();
             $lastOffer = $lastOffers->has($cart->userId) ? Carbon::parse($lastOffers[$cart->userId]) : null;
             $row = [
                 'cart' => $cart,
@@ -77,6 +84,7 @@ class OpenCartBoard
                 'reminders' => $sent,
                 'optedOut' => in_array($cart->userId, $optedOut, true),
                 'lastOffer' => $lastOffer,
+                'lastCampaign' => $lastCampaigns->has($cart->userId) ? Carbon::parse($lastCampaigns[$cart->userId]) : null,
             ];
             $row['reasons'] = $this->reasons($row, $config);
             $row['minOrder'] = intdiv($row['value'] * self::MIN_ORDER_SHARE, 100 * self::MIN_ORDER_STEP) * self::MIN_ORDER_STEP;
@@ -133,7 +141,7 @@ class OpenCartBoard
     /**
      * Why a coupon is worth offering this cart, or nothing when it is not.
      *
-     * @param  array{value: int, reminders: Collection<int, CartReminderModel>, optedOut: bool, lastOffer: ?Carbon}  $row
+     * @param  array{value: int, reminders: Collection<int, CartReminderModel>, optedOut: bool, lastOffer: ?Carbon, lastCampaign: ?Carbon}  $row
      * @param  array{second_enabled: bool, offer_min_value: int, offer_cooldown_days: int}  $config
      * @return list<string>
      */
@@ -147,7 +155,8 @@ class OpenCartBoard
             || $row['value'] < $config['offer_min_value']
             || $automatic->count() < $owed
             || $automatic->whereNotNull('opened_at')->isEmpty()
-            || $row['lastOffer']?->gt(now()->subDays($config['offer_cooldown_days']))) {
+            || $row['lastOffer']?->gt(now()->subDays($config['offer_cooldown_days']))
+            || $row['lastCampaign']?->gt(now()->subDays($config['offer_cooldown_days']))) {
             return [];
         }
 

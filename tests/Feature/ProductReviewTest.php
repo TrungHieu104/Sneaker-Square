@@ -186,6 +186,62 @@ class ProductReviewTest extends TestCase
         $this->assertFalse(CommentModel::where('pro_id', $product->pro_id)->exists());
     }
 
+    // A-06: back on the page they were reading, which is not another look at it.
+    public function test_gui_danh_gia_quay_lai_trang_san_pham_khong_tang_luot_xem(): void
+    {
+        $product = $this->makeProduct();
+        $this->recordCompletedPurchase($product, $this->userId);
+        $page = route('product.detail', $product->pro_slug);
+
+        $location = $this->actingAs(UserModel::find($this->userId))
+            ->from($page)
+            ->post(route('comments.store', $product->pro_id), ['comment_content' => 'Giày rất tốt', 'rating' => 5])
+            ->assertRedirect($page)
+            ->headers->get('Location');
+        $views = (int) $product->fresh()->pro_views;
+
+        $this->get((string) $location)->assertOk();
+
+        $this->assertSame($views, (int) $product->fresh()->pro_views);
+    }
+
+    // A-06: refused for being too short, and sent back the same way.
+    public function test_danh_gia_bi_tu_choi_quay_lai_trang_san_pham_khong_tang_luot_xem(): void
+    {
+        $product = $this->makeProduct();
+        $this->recordCompletedPurchase($product, $this->userId);
+        $page = route('product.detail', $product->pro_slug);
+
+        $this->actingAs(UserModel::find($this->userId))
+            ->from($page)
+            ->post(route('comments.store', $product->pro_id), ['comment_content' => '', 'rating' => 5])
+            ->assertSessionHasErrors()
+            ->assertRedirect($page);
+        $views = (int) $product->fresh()->pro_views;
+
+        $this->get($page)->assertOk();
+
+        $this->assertSame($views, (int) $product->fresh()->pro_views);
+    }
+
+    // A-06: turned away for not having bought it, and sent back the same way.
+    public function test_chua_mua_ma_danh_gia_quay_lai_trang_san_pham_khong_tang_luot_xem(): void
+    {
+        $product = $this->makeProduct();
+        $page = route('product.detail', $product->pro_slug);
+
+        $location = $this->actingAs(UserModel::find($this->userId))
+            ->from($page)
+            ->post(route('comments.store', $product->pro_id), ['comment_content' => 'Giày rất tốt', 'rating' => 5])
+            ->assertRedirect()
+            ->headers->get('Location');
+        $views = (int) $product->fresh()->pro_views;
+
+        $this->get((string) $location)->assertOk();
+
+        $this->assertSame($views, (int) $product->fresh()->pro_views);
+    }
+
     public function test_a_customer_who_never_bought_it_cannot_review_it(): void
     {
         $product = $this->makeProduct('nike-chua-mua');
