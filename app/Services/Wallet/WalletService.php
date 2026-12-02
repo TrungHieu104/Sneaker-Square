@@ -2,6 +2,7 @@
 
 namespace App\Services\Wallet;
 
+use App\Logging\LogChannel;
 use App\Models\OrderModel;
 use App\Models\OrderReturnModel;
 use App\Models\PaymentAttemptModel;
@@ -51,6 +52,8 @@ class WalletService
 
     public const REF_WITHDRAWAL = 'withdrawal';
 
+    public const REF_ORDER_CASHBACK = 'order_cashback';
+
     /**
      * The customer's wallet, created the first time it is looked at.
      *
@@ -64,12 +67,14 @@ class WalletService
         // version is still null produces a hash the next read cannot reproduce.
         $wallet = WalletModel::firstOrCreate(['user_id' => $userId], ['balance' => 0, 'version' => 0]);
 
+        $this->checked($wallet);
+
         if ($wallet->balance_hash === null) {
             $wallet->balance_hash = $this->signature->balanceHash($wallet);
             $wallet->save();
         }
 
-        return $this->checked($wallet);
+        return $wallet;
     }
 
     /**
@@ -84,8 +89,9 @@ class WalletService
         if (! $this->signature->balanceMatches($wallet)) {
             // Which wallet and what it now says is for whoever investigates.
             // The customer gets told their wallet is held and nothing else:
-            // naming the mechanism only helps somebody probing it.
-            Log::critical('Wallet balance does not match its signature', [
+            // naming the mechanism only helps somebody probing it. Kept in the
+            // general log too: this is the one wallet event that is an alarm.
+            Log::stack([LogChannel::PAYMENT, 'daily'])->critical('Wallet balance does not match its signature', [
                 'wallet_id' => $wallet->wallet_id,
                 'user_id' => $wallet->user_id,
                 'balance' => $wallet->balance,
@@ -151,6 +157,38 @@ class WalletService
                 WalletTransactionModel::TYPE_REFUND,
                 $description,
                 self::REF_ORDER_REFUND,
+                (int) $order->order_id,
+            );
+
+            return true;
+        });
+    }
+
+    /**
+     * Pays the cashback an order was promised. Safe to call twice: the
+     * reference is the order, so a second run pays nothing more.
+     *
+     * @return bool whether this call is the one that paid it
+     */
+    public function payCashback(OrderModel $order, int $amount, string $description): bool
+    {
+        if ($amount <= 0) {
+            return false;
+        }
+
+        return (bool) DB::transaction(function () use ($order, $amount, $description) {
+            $wallet = $this->for((int) $order->user_id);
+
+            if ($this->alreadyRecorded($wallet, self::REF_ORDER_CASHBACK, (int) $order->order_id)) {
+                return false;
+            }
+
+            $this->credit(
+                $wallet,
+                $amount,
+                WalletTransactionModel::TYPE_CASHBACK,
+                $description,
+                self::REF_ORDER_CASHBACK,
                 (int) $order->order_id,
             );
 
@@ -243,10 +281,14 @@ class WalletService
             throw new InsufficientBalance('Số tiền giao dịch phải lớn hơn 0.');
         }
 
-        return DB::transaction(function () use ($wallet, $amount, $direction, $type, $description, $referenceType, $referenceId) {
+        $entry = DB::transaction(function () use ($wallet, $amount, $direction, $type, $description, $referenceType, $referenceId) {
             // Re-read under the lock: the instance handed in may have been
             // loaded before another request moved the same money.
             $locked = WalletModel::where('wallet_id', $wallet->wallet_id)->lockForUpdate()->firstOrFail();
+
+            // Checked first: a forged balance must not be quoted back as the
+            // reason a payment was refused.
+            $this->checked($locked);
 
             if ($direction === WalletTransactionModel::OUT && ! $locked->canAfford($amount)) {
                 throw new InsufficientBalance(
@@ -254,8 +296,6 @@ class WalletService
                     .' đ, hiện có '.number_format($locked->balance, 0, ',', '.').' đ.'
                 );
             }
-
-            $this->checked($locked);
 
             $balance = $locked->balance + ($direction === WalletTransactionModel::IN ? $amount : -$amount);
 
@@ -291,5 +331,19 @@ class WalletService
 
             return $entry;
         });
+
+        // After the outermost commit: a refund made inside a payment that is
+        // then rolled back never moved any money.
+        DB::afterCommit(fn () => Log::channel(LogChannel::PAYMENT)->info('Wallet transaction', [
+            'wallet_id' => $entry->wallet_id,
+            'user_id' => $wallet->user_id,
+            'type' => $entry->type,
+            'direction' => $entry->direction,
+            'amount' => $entry->amount,
+            'balance_after' => $entry->balance_after,
+            'reference' => $entry->reference_type ? $entry->reference_type.'#'.$entry->reference_id : null,
+        ]));
+
+        return $entry;
     }
 }

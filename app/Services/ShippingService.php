@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\OrderStatus;
+use App\Logging\LogChannel;
 use App\Models\DeliveryInfoModel;
 use App\Models\OrderModel;
 use App\Models\OrderReturnItemModel;
@@ -10,8 +11,8 @@ use App\Models\OrderReturnModel;
 use App\Models\OrderStatusLogModel;
 use App\Services\Shipping\Shipment;
 use App\Services\Shipping\ShipmentBooking;
-use App\Services\Shipping\ShipmentPulse;
 use App\Services\Shipping\ShipmentOrder;
+use App\Services\Shipping\ShipmentPulse;
 use App\Services\Shipping\ShipmentSender;
 use App\Services\Shipping\ShippingCarrier;
 use App\Services\Shipping\ShippingQuote;
@@ -78,7 +79,7 @@ class ShippingService
         try {
             return $this->quoteForCart($cart, (int) $address->info_district_id, (string) $address->info_ward_code);
         } catch (ShippingUnavailable $e) {
-            Log::warning('Shipping quote failed', [
+            Log::channel(LogChannel::SHIPPING)->warning('Shipping quote failed', [
                 'address' => $address->info_id,
                 'message' => $e->getMessage(),
             ]);

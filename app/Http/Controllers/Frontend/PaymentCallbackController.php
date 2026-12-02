@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Frontend;
 use App\Actions\ConfirmPaymentAction;
 use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
+use App\Logging\LogChannel;
 use App\Models\OrderModel;
 use App\Models\PaymentAttemptModel;
 use App\Models\WalletTopupModel;
@@ -14,6 +15,8 @@ use App\Services\Payment\OrderPayments;
 use App\Services\Payment\PaymentCallback;
 use App\Services\Payment\PaymentGatewayManager;
 use App\Services\Payment\PaymentOutcome;
+use App\Services\UserEventLog;
+use App\Services\Wallet\WalletTampered;
 use App\Services\Wallet\WalletTopups;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -31,14 +34,18 @@ use Illuminate\Support\Facades\Session;
  */
 class PaymentCallbackController extends Controller
 {
+    private const VIA_RETURN = 'return';
+
+    private const VIA_IPN = 'ipn';
+
     public function __construct(
         private readonly PaymentGatewayManager $gateways,
         private readonly ConfirmPaymentAction $confirmPayment,
         private readonly OrderPayments $payments,
         private readonly OrderMailer $mailer,
         private readonly WalletTopups $topups,
-    ) {
-    }
+        private readonly UserEventLog $events,
+    ) {}
 
     /**
      * The customer's browser coming back from the gateway.
@@ -54,9 +61,9 @@ class PaymentCallbackController extends Controller
 
         try {
             $callback = $this->gateways->verify($params);
-            $this->apply($callback);
+            $this->apply($callback, self::VIA_RETURN);
         } catch (InvalidPaymentCallbackException $e) {
-            $this->logRejection($request, $e);
+            $this->logRejection($request, $e, self::VIA_RETURN);
             Session::flash('iconMessage', 'error');
 
             return redirect()->route('failed.checkout');
@@ -111,50 +118,71 @@ class PaymentCallbackController extends Controller
 
         try {
             $callback = $this->gateways->verify($params);
-            $this->apply($callback);
+            $this->apply($callback, self::VIA_IPN);
         } catch (InvalidPaymentCallbackException $e) {
-            $this->logRejection($request, $e);
+            $this->logRejection($request, $e, self::VIA_IPN);
 
             return response()->json(['resultCode' => 1, 'message' => $e->getMessage()], 400);
+        } catch (WalletTampered) {
+            // Already logged as critical. Not 2xx, so the gateway keeps
+            // retrying on its own schedule and a retry after the wallet is
+            // reconciled goes through.
+            return response()->json(['resultCode' => 1, 'message' => 'Tạm thời chưa xử lý được, vui lòng gửi lại sau.'], 503);
         }
 
         return response()->json(['resultCode' => 0, 'message' => 'received']);
     }
 
     /**
-     * Applies a verified callback to the order it names.
+     * Applies a verified callback to the order it names. Logged before it is
+     * applied, so a callback that then fails on the amount still shows up.
      *
      * @throws InvalidPaymentCallbackException
      */
-    private function apply(PaymentCallback $callback): void
+    private function apply(PaymentCallback $callback, string $via): void
     {
+        Log::channel(LogChannel::PAYMENT)->info('Payment callback', [
+            'via' => $via,
+            'gateway' => $callback->gateway,
+            'code' => $callback->orderCode,
+            'outcome' => $callback->outcome->name,
+            'amount' => $callback->amount,
+            'reference' => $callback->reference,
+            'message' => $callback->message,
+        ]);
+
         if (WalletTopupModel::looksLikeTopupCode($callback->orderCode)) {
             $this->applyTopup($callback);
 
             return;
         }
 
-        switch ($callback->outcome) {
-            case PaymentOutcome::Paid:
-                // Only the call that settled the payment gets an order back, so the
-                // confirmation goes out once however often the gateway tells us.
-                if ($order = $this->confirmPayment->execute($callback)) {
-                    $this->mailer->sendConfirmation($order);
-                }
-                break;
+        match ($callback->outcome) {
+            PaymentOutcome::Paid => $this->settle($callback),
+            // Not a reason to cancel: the customer backed out of one attempt
+            // and may well pay on the next, or another way. The order lapses
+            // on its own when its window closes.
+            PaymentOutcome::Cancelled, PaymentOutcome::Failed => $this->payments->markFailed($callback->orderCode),
+            // Authorised but not captured yet. The order stays unpaid and keeps
+            // its stock until a later notification settles it.
+            PaymentOutcome::Pending => null,
+        };
+    }
 
-            case PaymentOutcome::Cancelled:
-            case PaymentOutcome::Failed:
-                // Not a reason to cancel: the customer backed out of one
-                // attempt and may well pay on the next, or another way. The
-                // order lapses on its own when its window closes.
-                $this->payments->markFailed($callback->orderCode);
-                break;
-
-            case PaymentOutcome::Pending:
-                // Authorised but not captured yet. The order stays unpaid and
-                // keeps its stock until a later notification settles it.
-                break;
+    /**
+     * Only the call that settled the payment gets an order back, so the
+     * confirmation goes out once however often the gateway tells us.
+     */
+    private function settle(PaymentCallback $callback): void
+    {
+        if ($order = $this->confirmPayment->execute($callback)) {
+            Log::channel(LogChannel::PAYMENT)->info('Order paid', [
+                'order_code' => $order->order_code,
+                'gateway' => $callback->gateway,
+                'amount' => $callback->amount,
+            ]);
+            $this->mailer->sendConfirmation($order);
+            $this->events->recordPurchase($order);
         }
     }
 
@@ -204,9 +232,10 @@ class PaymentCallbackController extends Controller
         );
     }
 
-    private function logRejection(Request $request, InvalidPaymentCallbackException $e): void
+    private function logRejection(Request $request, InvalidPaymentCallbackException $e, string $via): void
     {
-        Log::warning('Rejected a payment callback', [
+        Log::channel(LogChannel::PAYMENT)->warning('Rejected a payment callback', [
+            'via' => $via,
             'reason' => $e->getMessage(),
             'ip' => $request->ip(),
             'params' => $request->except(['signature', 'vnp_SecureHash']),

@@ -44,7 +44,7 @@
                                 <label class="form-check-label" for="defaultCheck3"> Kích hoạt </label>
                             </div>
                             <div class="form-check">
-                                <input onclick="return confirm('Bạn có chắc muốn vô hiệu hóa user này?')" class="form-check-input" name="hid" type="radio" value="0" id="defaultCheck4" {{$accountUser->user_status == 0? "checked":""}}/>
+                                <input data-confirm="Bạn có chắc muốn vô hiệu hóa tài khoản này?" data-confirm-ok="Vô hiệu" class="form-check-input" name="hid" type="radio" value="0" id="defaultCheck4" {{$accountUser->user_status == 0? "checked":""}}/>
                                 <label class="form-check-label" for="defaultCheck4"> Vô hiệu </label>
                             </div>
                         </div>
@@ -115,14 +115,10 @@
                                         </td>
                                         
                                         <td class="text-center">
-                                            <div>
-                                                <form class="d-inline" action="" method="POST">
+                                            <div class="row-actions">
+                                                <form action="" method="POST">
                                                     @csrf 
-                                                    <a class="btn btn-success btn-sm mx-1"
-                                                        href="{{ route('orders.edit', ['encryptedOrderId' => encrypt($data->order_id)]) }}"
-                                                        title="Xem chi tiết">
-                                                        <i class="fas fa-eye"></i>
-                                                    </a>
+                                                    <x-admin.row-action action="view" title="Xem chi tiết" href="{{ route('orders.edit', ['encryptedOrderId' => encrypt($data->order_id)]) }}" />
                                                 </form>
                                             </div>
                                         </td>

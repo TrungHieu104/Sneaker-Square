@@ -16,8 +16,12 @@
         </div> 
         <div class="card-body">
             <div class="d-flex gap-3 mb-3">
-                <a href="{{route('coupon.restoreAll')}}" class="btn btn-success mt-1 mb-2">Khôi phục tất cả &nbsp;<i class="fas fa-recycle"></i></a>
-                <a href="{{ route('coupon.delete.all') }}" title="Xóa" class="btn btn-danger mt-1 mb-2" onclick="return confirm('Bạn có chắc muốn xóa tất cả mã giảm giá vĩnh viễn?')">Xóa tất cả &nbsp;<i class="fas fa-trash"></i></a>
+                <form action="{{route('coupon.restoreAll')}}" method="post"> @csrf @method('PATCH')
+                    <button type="submit" class="btn btn-success mt-1 mb-2">Khôi phục tất cả &nbsp;<i class="fas fa-recycle"></i></button>
+                </form>
+                <form action="{{ route('coupon.delete.all') }}" method="post" data-confirm="Bạn có chắc muốn xóa tất cả mã giảm giá vĩnh viễn?"> @csrf @method('DELETE')
+                    <button type="submit" class="btn btn-danger mt-1 mb-2" title="Xóa">Xóa tất cả &nbsp;<i class="fas fa-trash"></i></button>
+                </form>
             </div>
             <div class="table-responsive text-nowrap">
                 <table class="table table-bordered w-100">
@@ -61,17 +65,13 @@
                                         {{($data->coupon_condition == 0) ? $data->coupon_value.'%' : number_format($data->coupon_value,0,",",".").'đ' }}
                                     </td>
                                     <td class="text-center dx-res">
-                                        <div>
-                                            <a class="btn btn-success btn-sm mx-1"
-                                                href="{{route('coupon.restore',['id'=>$data->coupon_id])}}" title="Sao lưu">
-                                                <i class="fas fa-trash-restore"></i>
-                                            </a>
-                                            <a href="{{route('coupon.delete',['id'=>$data->coupon_id])}}"
-                                                onclick="return confirm('Bạn có chắc muốn xóa danh mục vĩnh viễn?')"
-                                                class="btn btn-danger btn-sm ms-1"
-                                                title="Xóa">
-                                                <i class="fas fa-trash"></i>
-                                            </a>
+                                        <div class="row-actions">
+                                            <form action="{{route('coupon.restore',['id'=>$data->coupon_id])}}" method="post"> @csrf @method('PATCH')
+                                                <x-admin.row-action action="restore" title="Khôi phục" type="submit" />
+                                            </form>
+                                            <form action="{{route('coupon.delete',['id'=>$data->coupon_id])}}" method="post" data-confirm="Bạn có chắc muốn xóa mã giảm giá này vĩnh viễn?"> @csrf @method('DELETE')
+                                                <x-admin.row-action action="delete" title="Xóa vĩnh viễn" type="submit" />
+                                            </form>
                                         </div>
                                     </td>
                                     

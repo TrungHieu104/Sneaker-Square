@@ -30,13 +30,13 @@ return [
         'secret' => env('AWS_SECRET_ACCESS_KEY'),
         'region' => env('AWS_DEFAULT_REGION', 'us-east-1'),
     ],
-    
+
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI', '/auth/google/callback'),
     ],
-    
+
     'facebook' => [
         'client_id' => env('FACEBOOK_CLIENT_ID'),
         'client_secret' => env('FACEBOOK_CLIENT_SECRET'),
@@ -100,9 +100,6 @@ return [
         // GHN signs no callback, so the secret is the URL itself. Empty means
         // the webhook answers 404 to everyone.
         'webhook_token' => env('GHN_WEBHOOK_TOKEN'),
-        // How long one admin page holds its event stream open before the browser
-        // reconnects. Each open stream occupies a PHP worker for that long.
-        'stream_seconds' => (int) env('GHN_STREAM_SECONDS', 60),
 
         // Opens an admin page that feeds made-up GHN callbacks into the
         // tracker. Never available in production, whatever this says.
@@ -114,6 +111,11 @@ return [
         // still cannot produce a valid signature. Falls back to the app key so
         // a fresh checkout works, but production should give it its own.
         'signing_key' => env('WALLET_SIGNING_KEY'),
+    ],
+    // The support assistant's Claude API key. Which model answers is an admin
+    // setting, so it can change without a deploy.
+    'anthropic' => [
+        'key' => env('ANTHROPIC_API_KEY'),
     ],
     'vnpay' => [
         'url' => env('VNPAY_URL', 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html'),

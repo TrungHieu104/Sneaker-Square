@@ -36,7 +36,7 @@ class DashboardStatisticsTest extends TestCase
     private function makeOrder(string $payment, int $paymentStatus, OrderStatus $status = OrderStatus::New): OrderModel
     {
         return OrderModel::create([
-            'order_code' => 'DH' . random_int(1000000, 9999999),
+            'order_code' => 'DH'.random_int(1000000, 9999999),
             'order_name' => 'Nguyễn Văn A',
             'order_email' => 'khach@example.test',
             'order_address' => '1 Võ Văn Ngân',
@@ -118,5 +118,51 @@ class DashboardStatisticsTest extends TestCase
 
         $this->assertSame(1, $summary['orderFail']);
         $this->assertSame(1, $summary['orderDelivered']);
+    }
+
+    public function test_chuong_thong_bao_dem_don_moi_va_moc_thoi_gian_moi_nhat(): void
+    {
+        $this->travelTo(now()->subHour());
+        $this->makeOrder('cod', 0);
+        $this->travelBack();
+        $latest = $this->makeOrder('cod', 0);
+        $this->makeOrder('cod', 0, OrderStatus::Completed);
+
+        $snapshot = $this->stats()->notificationSnapshot();
+
+        $this->assertSame(2, $snapshot['newOrderCount']);
+        $this->assertSame(1, $snapshot['sucessOrderCount']);
+        $this->assertSame($latest->created_at->timestamp, $snapshot['timestampOrder']);
+        $this->assertSame(0, $snapshot['contactCount']);
+        $this->assertSame([], $snapshot['couponCount']);
+    }
+
+    public function test_don_online_chua_tra_tien_khong_lam_chuong_bao_don_moi(): void
+    {
+        $this->travelTo(now()->subHour());
+        $real = $this->makeOrder('cod', 0);
+        $this->travelBack();
+        $this->makeOrder('redirect', 0);
+
+        $snapshot = $this->stats()->notificationSnapshot();
+
+        $this->assertSame(1, $snapshot['newOrderCount']);
+        $this->assertSame($real->created_at->timestamp, $snapshot['timestampOrder']);
+    }
+
+    public function test_don_online_tra_tien_sau_thi_moc_chuong_la_luc_tra_tien(): void
+    {
+        $this->travelTo(now()->subHour());
+        $online = $this->makeOrder('redirect', 0);
+        $this->travelTo(now()->addMinutes(30));
+        $this->makeOrder('cod', 0);
+        $this->travelBack();
+        $paidAt = now()->startOfSecond();
+        $online->forceFill(['order_payment_status' => 1, 'order_payment_time' => $paidAt])->save();
+
+        $snapshot = $this->stats()->notificationSnapshot();
+
+        $this->assertSame(2, $snapshot['newOrderCount']);
+        $this->assertSame($paidAt->timestamp, $snapshot['timestampOrder']);
     }
 }

@@ -25,6 +25,7 @@
     <meta property="og:image" content="@yield('img', asset('uploads/images/banner_meta.png'))" />
     <!-- Meta Token -->
     <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="event-beacon" content="{{ route('events.beacon') }}">
     <!-- meta character set -->
     <meta charset="UTF-8">
     <!-- Favicon-->
@@ -50,6 +51,7 @@
     <link rel="stylesheet" href="{{ asset('frontend/css/jquery.simplyscroll.css') }}">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" />
     <link rel="stylesheet" href="{{ asset_v('frontend/css/main.css') }}">
+    <link rel="stylesheet" href="{{ asset_v('frontend/css/assistant.css') }}">
     <link rel="stylesheet" href="{{ asset_v('frontend/mmenu/demo.css') }}">
     <link rel="stylesheet" href="{{ asset('frontend/aos/aos.css') }}">
     <link rel="stylesheet" href="{{ asset('frontend/css/animate.css') }}">
@@ -90,7 +92,8 @@
 
     <!-- JavaScript Main -->
     <script src="{{ asset('frontend/js/main.js') }}"></script>
-    <script src="{{ asset('frontend/js/app.js') }}"></script>
+    {{-- Versioned: pages call functions defined here, and a copy cached from before they existed breaks them. --}}
+    <script src="{{ asset('frontend/js/app.js') }}?v={{ filemtime(public_path('frontend/js/app.js')) }}"></script>
     <script src="{{ asset('frontend/js/easing.js') }}"></script>
 
     <!-- JavaScript Mmenu -->
@@ -112,10 +115,11 @@
 	<script src="{{asset('frontend/js/vendor/bootstrap.min.js')}}"></script>
 	<script src="{{asset('frontend/js/jquery.sticky.js')}}"></script>
 	<script src="{{asset('frontend/js/nouislider.min.js')}}"></script>
+	<script src="{{ asset_v('frontend/js/track.js') }}"></script>
+	<script src="{{ asset_v('frontend/js/assistant.js') }}" defer></script>
 	<script src="{{asset('frontend/ajax/wishlist.js')}}"></script>
 	<script src="{{ asset_v('frontend/ajax/delivery.js') }}"></script>
 	<script src="{{asset('frontend/ajax/filter_product.js')}}"></script>
-	<script src="{{asset('frontend/ajax/remove_verified_email.js')}}"></script>
 	<script src="{{asset('frontend/js/jquery.magnific-popup.min.js')}}"></script>
 	<script src="{{ asset_v('frontend/js/validate_product_checkout.js') }}"></script>
 	<script src="{{ asset('backend/js/sweetalert.min.js') }}"></script>
@@ -178,6 +182,8 @@
         </div>
     </div>
     <!-- End Button call -->
+
+    @include('frontend.layouts.partials.assistant')
 
 </body>
 

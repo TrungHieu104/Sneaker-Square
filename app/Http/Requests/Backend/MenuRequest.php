@@ -2,7 +2,9 @@
 
 namespace App\Http\Requests\Backend;
 
+use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class MenuRequest extends FormRequest
 {
@@ -17,19 +19,23 @@ class MenuRequest extends FormRequest
     /**
      * Get the validation rules that apply to the request.
      *
-     * @return array<string, \Illuminate\Contracts\Validation\ValidationRule|array|string>
+     * @return array<string, ValidationRule|array|string>
      */
     public function rules(): array
     {
         return [
-            'name' => ['required','unique:menu,menu_name'],
+            'name' => ['required', 'unique:menu,menu_name'],
             'position' => ['nullable', 'min:0', 'max:100000000', 'numeric', 'integer'],
-            'slug' => ['required']
+            'slug' => ['required'],
+            'parent_id' => ['nullable', Rule::exists('menu', 'menu_id')->whereNull('deleted_at')],
         ];
     }
-    public function messages(){
+
+    public function messages()
+    {
         return [
             'name.required' => 'Vui lòng nhập tiêu đề!',
+            'parent_id.exists' => 'Menu cha không tồn tại!',
             'name.unique' => 'Tiêu đề đã tồn tại!',
             'position.required' => 'Vui lòng nhập số thứ tự!',
             'slug.required' => 'Vui lòng nhập đường dẫn!',

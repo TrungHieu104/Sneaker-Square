@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\CustomerSegment;
 use App\Models\SettingModel;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
@@ -40,6 +41,208 @@ class ShopSettings
 
     public const MAX_PAYMENT_WINDOW = 1440;
 
+    public const ASSISTANT_MODEL = 'assistant.model';
+
+    /**
+     * The Claude models the support assistant may run on, cheapest first.
+     * Haiku is enough because Laravel looks the facts up and the model only
+     * reads and words them; a larger model reads harder questions better.
+     *
+     * @var array<string, string>
+     */
+    public const ASSISTANT_MODELS = [
+        'claude-haiku-5-5' => 'Claude Haiku 5.5: nhanh, chi phí thấp nhất',
+        'claude-sonnet-5-5' => 'Claude Sonnet 5.5: hiểu câu hỏi khó tốt hơn, chi phí khoảng 20 lần Haiku',
+        'claude-opus-5-5' => 'Claude Opus 5.5: mạnh nhất, chi phí khoảng 40 lần Haiku',
+    ];
+
+    public const DEFAULT_ASSISTANT_MODEL = 'claude-haiku-5-5';
+
+    public const ASSISTANT_IDLE_HOURS = 'assistant.idle_close_hours';
+
+    // Long enough for a customer to come back to the answer the next day.
+    public const DEFAULT_ASSISTANT_IDLE_HOURS = 24;
+
+    /**
+     * Under an hour a customer still reading the answer finds the bot back;
+     * past a week, a chat staff forgot to close keeps the bot silent as long.
+     */
+    public const MIN_ASSISTANT_IDLE_HOURS = 1;
+
+    public const MAX_ASSISTANT_IDLE_HOURS = 168;
+
+    /**
+     * The abandoned-cart reminder, keyed by the form field that edits each
+     * value.
+     *
+     * @var array<string, string>
+     */
+    public const CART_REMINDER = [
+        'enabled' => 'cart_reminder.enabled',
+        'first_hours' => 'cart_reminder.first_hours',
+        'second_enabled' => 'cart_reminder.second_enabled',
+        'second_hours' => 'cart_reminder.second_hours',
+        'max_age_days' => 'cart_reminder.max_age_days',
+        'coupon_percent' => 'cart_reminder.coupon_percent',
+        'coupon_days' => 'cart_reminder.coupon_days',
+        'offer_min_value' => 'cart_reminder.offer_min_value',
+        'offer_cooldown_days' => 'cart_reminder.offer_cooldown_days',
+    ];
+
+    public const CART_REMINDER_DEFAULTS = [
+        'enabled' => 1,
+        'first_hours' => 4,
+        'second_enabled' => 1,
+        'second_hours' => 24,
+        'max_age_days' => 7,
+        'coupon_percent' => 5,
+        'coupon_days' => 3,
+        'offer_min_value' => 1_000_000,
+        'offer_cooldown_days' => 90,
+    ];
+
+    /**
+     * Bounds for the numeric values: an hour is the soonest a reminder stops
+     * feeling like being watched, a week the longest a second one still
+     * refers to a cart the shopper remembers. A cooldown of 0 suggests a
+     * coupon to the same customer as often as they qualify.
+     *
+     * @var array<string, array{int, int}>
+     */
+    public const CART_REMINDER_LIMITS = [
+        'first_hours' => [1, 72],
+        'second_hours' => [2, 168],
+        'max_age_days' => [1, 30],
+        'coupon_percent' => [1, 30],
+        'coupon_days' => [1, 30],
+        'offer_min_value' => [0, 100_000_000],
+        'offer_cooldown_days' => [0, 365],
+    ];
+
+    /**
+     * What each segment is offered: the coupon percent a campaign or a hand
+     * given coupon starts from, the share of an order paid back into the
+     * wallet, and the most one order is paid back. A null cap means no ceiling.
+     *
+     * @var array<string, array{discount: int, cashback: int, cap: ?int}>
+     */
+    public const SEGMENT_OFFER_DEFAULTS = [
+        'loyal' => ['discount' => 5, 'cashback' => 5, 'cap' => 100_000],
+        'promising' => ['discount' => 10, 'cashback' => 2, 'cap' => 50_000],
+        'regular' => ['discount' => 10, 'cashback' => 0, 'cap' => null],
+        'at_risk' => ['discount' => 15, 'cashback' => 0, 'cap' => null],
+        'lost' => ['discount' => 10, 'cashback' => 0, 'cap' => null],
+    ];
+
+    /**
+     * @var array<string, array{int, int}>
+     */
+    public const SEGMENT_OFFER_LIMITS = [
+        'discount' => [1, 30],
+        'cashback' => [0, 20],
+        'cap' => [1_000, 10_000_000],
+    ];
+
+    // Stored for "no ceiling", since an empty setting reads as never set.
+    private const NO_CAP = 0;
+
+    private const SEGMENT_CASHBACK_ENABLED = 'segments.cashback_enabled';
+
+    /**
+     * @return array{discount: int, cashback: int, cap: ?int}
+     */
+    public function segmentOffer(CustomerSegment $segment): array
+    {
+        $defaults = self::SEGMENT_OFFER_DEFAULTS[$segment->value];
+        $key = 'segments.'.$segment->value.'.';
+        [$minDiscount, $maxDiscount] = self::SEGMENT_OFFER_LIMITS['discount'];
+        [$minCashback, $maxCashback] = self::SEGMENT_OFFER_LIMITS['cashback'];
+        $cap = (int) $this->get($key.'cap', (string) ($defaults['cap'] ?? self::NO_CAP));
+
+        return [
+            'discount' => max($minDiscount, min($maxDiscount, (int) $this->get($key.'discount', (string) $defaults['discount']))),
+            'cashback' => max($minCashback, min($maxCashback, (int) $this->get($key.'cashback', (string) $defaults['cashback']))),
+            'cap' => $cap > self::NO_CAP ? $cap : null,
+        ];
+    }
+
+    /**
+     * Off until an admin turns it on, since every order it covers costs the
+     * shop money. Turning it off leaves the percentages in place for later.
+     */
+    public function segmentCashbackEnabled(): bool
+    {
+        return $this->get(self::SEGMENT_CASHBACK_ENABLED, '0') === '1';
+    }
+
+    public function setSegmentCashbackEnabled(bool $enabled): void
+    {
+        $this->put(self::SEGMENT_CASHBACK_ENABLED, $enabled ? '1' : '0');
+    }
+
+    /**
+     * @param  array<string, array{discount: int, cashback: int, cap: ?int}>  $offers  keyed by segment value
+     */
+    public function setSegmentOffers(array $offers): void
+    {
+        foreach ($offers as $segment => $offer) {
+            $key = 'segments.'.$segment.'.';
+            $this->put($key.'discount', (string) $offer['discount']);
+            $this->put($key.'cashback', (string) $offer['cashback']);
+            $this->put($key.'cap', (string) ($offer['cap'] ?? self::NO_CAP));
+        }
+    }
+
+    /**
+     * The coupon values are what an admin offering one by hand starts from:
+     * the automatic reminders never carry a coupon, or shoppers would learn
+     * that leaving a cart is how to get one.
+     *
+     * @return array{enabled: bool, first_hours: int, second_enabled: bool, second_hours: int, max_age_days: int, coupon_percent: int, coupon_days: int, offer_min_value: int, offer_cooldown_days: int}
+     */
+    public function cartReminder(): array
+    {
+        $values = [];
+
+        foreach (self::CART_REMINDER as $field => $key) {
+            $value = (int) $this->get($key, (string) self::CART_REMINDER_DEFAULTS[$field]);
+
+            if (isset(self::CART_REMINDER_LIMITS[$field])) {
+                [$min, $max] = self::CART_REMINDER_LIMITS[$field];
+                $value = max($min, min($max, $value));
+            }
+
+            $values[$field] = $value;
+        }
+
+        // The second reminder has to come after the first, whatever is stored.
+        $values['second_hours'] = max($values['second_hours'], $values['first_hours'] + 1);
+
+        return [
+            'enabled' => $values['enabled'] === 1,
+            'first_hours' => $values['first_hours'],
+            'second_enabled' => $values['second_enabled'] === 1,
+            'second_hours' => $values['second_hours'],
+            'max_age_days' => $values['max_age_days'],
+            'coupon_percent' => $values['coupon_percent'],
+            'coupon_days' => $values['coupon_days'],
+            'offer_min_value' => $values['offer_min_value'],
+            'offer_cooldown_days' => $values['offer_cooldown_days'],
+        ];
+    }
+
+    /**
+     * @param  array<string, int|bool>  $values  keyed as CART_REMINDER is
+     */
+    public function setCartReminder(array $values): void
+    {
+        foreach (self::CART_REMINDER as $field => $key) {
+            if (array_key_exists($field, $values)) {
+                $this->put($key, (string) (int) $values[$field]);
+            }
+        }
+    }
+
     /**
      * The shop's own details as the storefront prints them, keyed by the
      * form field that edits each one.
@@ -52,7 +255,6 @@ class ShopSettings
         'email' => 'shop.email',
         'map_embed' => 'shop.map_embed',
         'fanpage_embed' => 'shop.fanpage_embed',
-        'chat_embed' => 'shop.chat_embed',
     ];
 
     /**
@@ -102,6 +304,35 @@ class ShopSettings
     public function setPaymentWindowMinutes(int $minutes): void
     {
         $this->put(self::PAYMENT_WINDOW, (string) $minutes);
+    }
+
+    public function assistantModel(): string
+    {
+        $model = (string) $this->get(self::ASSISTANT_MODEL, self::DEFAULT_ASSISTANT_MODEL);
+
+        // A model that was taken off the list falls back rather than failing every answer.
+        return array_key_exists($model, self::ASSISTANT_MODELS) ? $model : self::DEFAULT_ASSISTANT_MODEL;
+    }
+
+    public function setAssistantModel(string $model): void
+    {
+        $this->put(self::ASSISTANT_MODEL, $model);
+    }
+
+    /**
+     * Hours a chat staff answered may sit with no new line before it closes
+     * and the bot answers the customer again.
+     */
+    public function assistantIdleHours(): int
+    {
+        $hours = (int) $this->get(self::ASSISTANT_IDLE_HOURS, (string) self::DEFAULT_ASSISTANT_IDLE_HOURS);
+
+        return max(self::MIN_ASSISTANT_IDLE_HOURS, min(self::MAX_ASSISTANT_IDLE_HOURS, $hours));
+    }
+
+    public function setAssistantIdleHours(int $hours): void
+    {
+        $this->put(self::ASSISTANT_IDLE_HOURS, (string) $hours);
     }
 
     /**
@@ -166,7 +397,6 @@ class ShopSettings
             'contact_email' => $info['email'],
             'map_link' => $info['map_embed'],
             'fanpage_link' => $info['fanpage_embed'],
-            'tawk_link' => $info['chat_embed'],
         ]]);
     }
 

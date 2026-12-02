@@ -17,8 +17,12 @@
         </div> 
         <div class="card-body">
             <div class="d-flex gap-3 mb-3">
-                <a href="{{route('promotion.restoreAll')}}" class="btn btn-success mt-1 mb-2">Khôi phục tất cả &nbsp;<i class="fas fa-recycle"></i></a>
-                <a href="{{route('promotion.delete.all')}}" title="Xóa" class="btn btn-danger mt-1 mb-2" onclick="return confirm('Bạn có chắc muốn xóa tất cả hình ảnh vĩnh viễn?')">Xóa tất cả &nbsp;<i class="fas fa-trash"></i></a>
+                <form action="{{route('promotion.restoreAll')}}" method="post"> @csrf @method('PATCH')
+                    <button type="submit" class="btn btn-success mt-1 mb-2">Khôi phục tất cả &nbsp;<i class="fas fa-recycle"></i></button>
+                </form>
+                <form action="{{route('promotion.delete.all')}}" method="post" data-confirm="Bạn có chắc muốn xóa tất cả slide vĩnh viễn?"> @csrf @method('DELETE')
+                    <button type="submit" class="btn btn-danger mt-1 mb-2" title="Xóa">Xóa tất cả &nbsp;<i class="fas fa-trash"></i></button>
+                </form>
             </div>
             <div class="table-responsive text-nowrap">
                 <table class="table table-bordered w-100">
@@ -63,20 +67,16 @@
                                 </td>
                                 
                                 <td class="text-center">
-                                    <div>
-                                        <form class="d-inline" action="{{ route('promotion.restore', ['id' => $data->promotion_id]) }}" method="get">
+                                    <div class="row-actions">
+                                        <form action="{{ route('promotion.restore', ['id' => $data->promotion_id]) }}" method="post">
                                             @csrf
-                                            {{-- @method('PATCH') --}}
-                                            <button type="submit" class="p-2 btn btn-success btn-sm m-1" title="Sao lưu">
-                                                <i class="fas fa-trash-restore"></i>
-                                            </button>
+                                            @method('PATCH')
+                                            <x-admin.row-action action="restore" title="Khôi phục" type="submit" />
                                         </form>
-                                        <form class="d-inline" action="{{route('promotion.delete',['id'=>$data->promotion_id])}}" method="get" onsubmit="return confirm('Bạn có chắc muốn xóa danh mục vĩnh viễn?')">
+                                        <form action="{{route('promotion.delete',['id'=>$data->promotion_id])}}" method="post" data-confirm="Bạn có chắc muốn xóa slide này vĩnh viễn?">
                                             @csrf
-                                            {{-- @method('DELETE') --}}
-                                            <button type="submit" class="p-2 btn btn-danger btn-sm m-1" title="Xóa">
-                                                <i class="fas fa-trash"></i>
-                                            </button>
+                                            @method('DELETE')
+                                            <x-admin.row-action action="delete" title="Xóa vĩnh viễn" type="submit" />
                                         </form>
                                     </div>
                                 </td>

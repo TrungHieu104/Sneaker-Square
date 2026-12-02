@@ -2,9 +2,7 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 use Spatie\Permission\Models\Permission;
 
 class PermissionSeeder extends Seeder
@@ -18,11 +16,10 @@ class PermissionSeeder extends Seeder
             'Quản trị Menu',
             'Quản trị Slide',
             'Quản trị Mã giảm giá',
-            'Quản trị FAQ',
+            'Quản trị Chính sách & FAQ',
             'Quản trị Thông tin',
             'Quản trị Đơn hàng',
             'Thanh toán',
-            'Giới thiệu',
             'Khách hàng liên hệ',
             'Thống kê truy cập',
             'Quản trị Tài khoản (Khách hàng)',
@@ -38,9 +35,8 @@ class PermissionSeeder extends Seeder
         foreach ($permissions as $permission) {
             Permission::firstOrCreate([
                 'name' => $permission,
-                'guard_name' => 'web'
+                'guard_name' => 'web',
             ]);
         }
     }
 }
-

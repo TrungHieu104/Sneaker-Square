@@ -4,17 +4,18 @@ namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Frontend\Authuser\DeliveryRequest;
-use App\Http\Requests\Frontend\DeliveryInfoRequest;
-use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Session;
 use App\Models\DeliveryInfoModel as Info;
 use App\Services\Shipping\Shipment;
 use App\Services\Shipping\ShippingCarrier;
 use App\Services\Shipping\ShippingUnavailable;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Session;
 
 class DeliveryInfoController extends Controller
 {
+    private const NOT_FOUND = 'Không tồn tại địa chỉ này!';
+
     public function __construct(private ShippingCarrier $carrier) {}
 
     /**
@@ -39,22 +40,6 @@ class DeliveryInfoController extends Controller
     }
 
     /**
-     * Display a listing of the resource.
-     */
-    public function index()
-    {
-        //
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
      * Store a newly created resource in storage.
      */
     public function store(DeliveryRequest $request)
@@ -63,10 +48,11 @@ class DeliveryInfoController extends Controller
         $user_id = Auth::user()->user_id;
         $PersonInfo = Info::where('user_id', $user_id)->get();
         foreach ($PersonInfo as $PI) {
-            if ($PI->info_default == 1)
+            if ($PI->info_default == 1) {
                 $found = true;
+            }
         }
-        $Info = new Info();
+        $Info = new Info;
         $Info->info_name = $request->info_name;
         $Info->info_phone = $request->info_phone;
         $Info->info_email = $request->info_email;
@@ -78,49 +64,57 @@ class DeliveryInfoController extends Controller
         $Info->info_ward_code = (string) $request->info_ward_code;
         $Info->info_delivery_fee = $this->indicativeFee((int) $request->info_district_id, (string) $request->info_ward_code);
         $Info->user_id = $user_id;
-        if (!$found) {
+        if (! $found) {
             $Info->info_default = 1;
         }
         $Info->save();
         Session::flash('iconMessage', 'success');
+
         return redirect()->back()->with('message', 'Thêm mới thành công!');
+    }
+
+    /**
+     * The signed-in customer's own address, or null for anyone else's.
+     */
+    private function ownAddress(mixed $id): ?Info
+    {
+        if (! is_scalar($id)) {
+            return null;
+        }
+
+        return Info::where('user_id', Auth::id())->find($id);
+    }
+
+    /**
+     * Drops the default flag from the customer's other addresses. Done as one
+     * query so the chosen address, already loaded, is never touched behind it.
+     */
+    private function clearOtherDefaults(Info $keep): void
+    {
+        Info::where('user_id', Auth::id())->whereKeyNot($keep->getKey())->update(['info_default' => 0]);
+    }
+
+    private function missingAddress()
+    {
+        Session::flash('iconMessage', 'error');
+
+        return redirect()->back()->with('message', self::NOT_FOUND);
     }
 
     public function deliInfoSelected(Request $request)
     {
-        $selectInfoDefault = $request->selectInfoDefault;
-        $user_id = Auth::user()->user_id;
-        $PersonInfo = Info::where('user_id', $user_id)->get();
-        foreach ($PersonInfo as $PI) {
-            if ($PI->info_default == 1) {
-                $PI->info_default = 0;
-                $PI->save();
-            }
+        $dataInfoNew = $this->ownAddress($request->selectInfoDefault);
+
+        if ($dataInfoNew === null) {
+            return $this->missingAddress();
         }
-        $dataInfoNew = Info::find($selectInfoDefault);
+
+        $this->clearOtherDefaults($dataInfoNew);
         $dataInfoNew->info_default = 1;
         $dataInfoNew->save();
-        Session::flash('iconMessage', 'success');   
+        Session::flash('iconMessage', 'success');
+
         return redirect()->back()->with('message', 'Đổi địa chỉ nhận hàng thành công!');
-    }
-
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
-    {
-        // // $user_id = Auth::user()->user_id;
-        // $InfoDeli = Info::find($id);
-        // Session::put('InfoDeli', $InfoDeli);
-        // return redirect()->route('product.checkout');
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
     }
 
     /**
@@ -128,10 +122,9 @@ class DeliveryInfoController extends Controller
      */
     public function update(DeliveryRequest $request, string $id)
     {
-        $Info = Info::find($id);
-        if ($Info == null) {
-            Session::flash('iconMessage', 'error');
-            return redirect()->back()->with('message', 'Không tồn tại địa chỉ này!');
+        $Info = $this->ownAddress($id);
+        if ($Info === null) {
+            return $this->missingAddress();
         }
         $Info->info_name = $request->info_name;
         $Info->info_phone = $request->info_phone;
@@ -145,6 +138,7 @@ class DeliveryInfoController extends Controller
         $Info->info_delivery_fee = $this->indicativeFee((int) $request->info_district_id, (string) $request->info_ward_code);
         $Info->save();
         Session::flash('iconMessage', 'success');
+
         return redirect()->back()->with('message', 'Cập nhật địa chỉ nhận hàng thành công!');
     }
 
@@ -153,36 +147,33 @@ class DeliveryInfoController extends Controller
      */
     public function destroy(string $id)
     {
-        $info = Info::find($id);
+        $info = $this->ownAddress($id);
 
-        if ($info == null) {
-            Session::flash('iconMessage', 'error');
-            return redirect()->back()->with('message', 'Không tồn tại địa chỉ này!');
+        if ($info === null) {
+            return $this->missingAddress();
         }
 
         $info->delete();
 
         Session::flash('iconMessage', 'success');
+
         return redirect()->back()->with('message', 'Xóa địa chỉ nhận hàng thành công!');
     }
 
     public function deliInfoDefault(Request $request)
     {
-        $idinfo = $request['info_id'];
-        $info = Info::find($idinfo);
+        $info = $this->ownAddress($request['info_id']);
 
-        $info->info_default = $request['info_default'];
-
-        $user_id = Auth::user()->user_id;
-        $PersonInfo = Info::where('user_id', $user_id)->get();
-        foreach ($PersonInfo as $PI) {
-            if ($PI->info_default == 1) {
-                $PI->info_default = 0;
-                $PI->save();
-            }
+        if ($info === null) {
+            return $this->missingAddress();
         }
+
+        // A default can be moved, never removed: the customer always keeps one.
+        $this->clearOtherDefaults($info);
+        $info->info_default = 1;
         $info->save();
         Session::flash('iconMessage', 'success');
+
         return redirect()->back()->with('message', 'Đổi địa chỉ nhận hàng thành công!');
     }
 }

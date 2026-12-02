@@ -228,12 +228,37 @@
                 <div data-i18n="Form Layouts">Đơn hàng</div>
             </a>
         </li>
+        <li class="menu-item {{(url()->current() == route('open_cart.index')) ? 'active' : ''}}">
+            <a href="{{route('open_cart.index')}}" class="menu-link">
+                <i class='bx bx-cart menu-icon'></i>
+                <div data-i18n="Form Layouts">Giỏ hàng đang treo</div>
+            </a>
+        </li>
         <li class="menu-item {{(url()->current() == route('wallet_admin.index')) ? 'active' : ''}}">
             <a href="{{route('wallet_admin.index')}}" class="menu-link">
                 <i class='bx bx-wallet menu-icon'></i>
                 <div data-i18n="Form Layouts">Ví khách hàng</div>
             </a>
         </li>
+        @endcan
+        @can('Khách hàng liên hệ')
+        <li class="menu-item {{ request()->routeIs('assistant_admin.*') ? 'active' : '' }}" id="assistant-menu"
+            data-count-url="{{ route('assistant_admin.waiting_count') }}"
+            data-poll-ms="{{ App\Services\LiveSocket::ADMIN_POLL_MS }}">
+            <a href="{{ route('assistant_admin.index') }}" class="menu-link">
+                <i class='bx bx-chat menu-icon'></i>
+                <div data-i18n="Form Layouts">Trợ lý AI</div>
+                @php
+                    $choNhanVien = app(\App\Services\Assistant\SupportDesk::class)->waitingCount();
+                @endphp
+                @if ($choNhanVien > 0)
+                    <span class="badge rounded-pill bg-danger ms-auto">{{ $choNhanVien }}</span>
+                @endif
+            </a>
+        </li>
+        <script src="{{ asset_v('backend/assets/js/assistant-badge.js') }}" defer></script>
+        @endcan
+        @can('Quản trị Đơn hàng')
         <li class="menu-item {{(url()->current() == route('ghn_simulator.index')) ? 'active open' : ''}}">
             <a href="javascript:void(0);" class="menu-link menu-toggle">
                 <i class='bx bx-package menu-icon'></i>
@@ -248,7 +273,7 @@
                 @if (\App\Http\Controllers\Backend\GhnSimulatorController::enabled())
                 <li class="menu-item {{(url()->current() == route('ghn_simulator.index')) ? 'active' : ''}}">
                     <a href="{{route('ghn_simulator.index')}}" class="menu-link">
-                        <div data-i18n="Basic Inputs">Giả lập GHN (local)</div>
+                        <div data-i18n="Basic Inputs">Giả lập GHN</div>
                     </a>
                 </li>
                 @endif
@@ -288,7 +313,7 @@
         </li>
         @endif
         @can('Thống kê truy cập')
-        <li class="menu-item {{(url()->current() == route('admin.statistical')) ? 'active open' : ''}}">
+        <li class="menu-item {{(in_array(url()->current(), [route('admin.statistical'), route('admin.behaviour')]) || request()->routeIs('admin.segments*', 'admin.campaigns*')) ? 'active open' : ''}}">
             <a href="javascript:void(0);" class="menu-link menu-toggle">
                 <i class='bx bx-user menu-icon' ></i>
                 <div data-i18n="Form Elements">Truy cập</div>
@@ -297,6 +322,16 @@
                 <li class="menu-item {{(url()->current() == route('admin.statistical')) ? 'active' : ''}}">
                     <a href="{{route('admin.statistical')}}" class="menu-link">
                         <div data-i18n="Basic Inputs">Chi tiết</div>
+                    </a>
+                </li>
+                <li class="menu-item {{(url()->current() == route('admin.behaviour')) ? 'active' : ''}}">
+                    <a href="{{route('admin.behaviour')}}" class="menu-link">
+                        <div data-i18n="Basic Inputs">Hành vi khách hàng</div>
+                    </a>
+                </li>
+                <li class="menu-item {{request()->routeIs('admin.segments*', 'admin.campaigns*') ? 'active' : ''}}">
+                    <a href="{{route('admin.segments')}}" class="menu-link">
+                        <div data-i18n="Basic Inputs">Phân khúc khách hàng</div>
                     </a>
                 </li>
             </ul>
@@ -315,8 +350,7 @@
             $canAccessSet = auth()->user()->can('Quản trị Menu') ||
                             auth()->user()->can('Quản trị Slide') ||
                             auth()->user()->can('Quản trị Thông tin') ||
-                            auth()->user()->can('Giới thiệu') ||
-                            auth()->user()->can('Quản trị FAQ') ||
+                            auth()->user()->can('Quản trị Chính sách & FAQ') ||
                             auth()->user()->can('Quản trị Đơn hàng');
         @endphp
         @if($canAccessSet)
@@ -353,20 +387,30 @@
             </ul>
         </li>
         @endcan
-        @can('Quản trị FAQ')
-        <li class="menu-item {{(url()->current() == route('faq.index') || url()->current() == route('faq.create') || url()->current() == route('faq.trashed')) ? 'active' : ''}}">
-            <a href="{{route('faq.index')}}" class="menu-link">
-                <i class='bx bx-question-mark menu-icon'></i>
-                <div data-i18n="Extended UI">Chính sách</div>
+        @can('Quản trị Chính sách & FAQ')
+        <li class="menu-item {{ request()->routeIs('page.index', 'page.create', 'page.edit', 'page.trashed') ? 'active' : '' }}">
+            <a href="{{route('page.index')}}" class="menu-link">
+                <i class='bx bx-file menu-icon'></i>
+                <div data-i18n="Extended UI">Chính sách &amp; Giới thiệu</div>
             </a>
         </li>
-        @endcan
-        @can('Giới thiệu')
-        <li class="menu-item {{(url()->current() == route('about.index')) ? 'active' : ''}}">
-            <a href="{{route('about.index')}}" class="menu-link">
-                <i class='bx bx-book-alt menu-icon'></i>
-                <div data-i18n="Extended UI">Giới thiệu</div>
+        <li class="menu-item {{ request()->routeIs('faq.*', 'faq_group.*') ? 'active open' : '' }}">
+            <a href="javascript:void(0);" class="menu-link menu-toggle">
+                <i class='bx bx-help-circle menu-icon'></i>
+                <div data-i18n="Extended UI">Câu hỏi thường gặp</div>
             </a>
+            <ul class="menu-sub">
+                <li class="menu-item {{ request()->routeIs('faq.*') ? 'active' : '' }}">
+                    <a href="{{ route('faq.index') }}" class="menu-link">
+                        <div data-i18n="Basic Inputs">Câu hỏi</div>
+                    </a>
+                </li>
+                <li class="menu-item {{ request()->routeIs('faq_group.*') ? 'active' : '' }}">
+                    <a href="{{ route('faq_group.index') }}" class="menu-link">
+                        <div data-i18n="Basic Inputs">Nhóm câu hỏi</div>
+                    </a>
+                </li>
+            </ul>
         </li>
         @endcan
         @canany(['Quản trị Đơn hàng', 'Quản trị Thông tin'])
@@ -394,7 +438,7 @@
             </a>
         </li>
         <div class="menu-item p-3">
-            <a onclick="return confirm('Bạn có chắc muốn thoát khỏi phiên đăng nhập này?')" href="{{route('admin.logout')}}" class="btn btn-secondary mx-3 d-flex justify-content-center align-items-center m-2">
+            <a data-confirm="Bạn có chắc muốn thoát khỏi phiên đăng nhập này?" data-confirm-ok="Thoát" href="{{route('admin.logout')}}" class="btn btn-secondary mx-3 d-flex justify-content-center align-items-center m-2">
                 <i class="bx bx-power-off me-2"></i>
                 Đăng xuất
             </a>

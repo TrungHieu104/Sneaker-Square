@@ -11,8 +11,9 @@ use App\Models\ProductModel;
 use App\Models\ProductQuantityModel;
 use App\Models\UserModel;
 use App\Models\WalletTransactionModel;
-use App\Services\Payment\OrderPayments;
 use App\Services\CartPricingService;
+use App\Services\CustomerSegments\Cashback;
+use App\Services\Payment\OrderPayments;
 use App\Services\Shipping\ShippingUnavailable;
 use App\Services\ShippingService;
 use App\Services\Wallet\InsufficientBalance;
@@ -34,6 +35,7 @@ class PlaceOrderAction
         private readonly CartPricingService $pricing,
         private readonly ShippingService $shipping,
         private readonly WalletService $wallets,
+        private readonly Cashback $cashback,
     ) {}
 
     /**
@@ -91,7 +93,7 @@ class PlaceOrderAction
             $order->order_payment_due_at = in_array($meta['payment'], OrderPayments::GATEWAYS, true)
                 ? OrderPayments::newDeadline()
                 : null;
-            $order->order_date = Carbon::now('Asia/Ho_Chi_Minh')->format('Y/m/d');
+            $order->order_date = Carbon::now()->format('Y/m/d');
             $order->note_customer = $meta['note_customer'] ?? null;
             $order->coupon_id = $summary['coupon']->coupon_id ?? null;
             $order->user_id = $user->user_id;
@@ -117,6 +119,8 @@ class PlaceOrderAction
             if ($summary['coupon']) {
                 $this->consumeCoupon($summary['coupon']);
             }
+
+            $this->cashback->promise($order, $summary['subtotal'] - $summary['discount']);
 
             if ($order->order_payment === self::PAY_FROM_WALLET) {
                 $this->payFromWallet($user, $order);
@@ -148,7 +152,7 @@ class PlaceOrderAction
         );
 
         $order->order_payment_status = 1;
-        $order->order_payment_time = Carbon::now('Asia/Ho_Chi_Minh');
+        $order->order_payment_time = Carbon::now();
         $order->save();
     }
 
@@ -187,7 +191,7 @@ class PlaceOrderAction
      */
     private function generateOrderCode(): string
     {
-        $date = Carbon::now('Asia/Ho_Chi_Minh')->format('dmY');
+        $date = Carbon::now()->format('dmY');
 
         for ($attempt = 0; $attempt < 20; $attempt++) {
             $code = $date.str_pad((string) random_int(0, 9999), 4, '0', STR_PAD_LEFT);
