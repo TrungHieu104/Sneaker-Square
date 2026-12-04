@@ -12,10 +12,10 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('order', function (Blueprint $table) {
-            if (!Schema::hasColumn('order', 'order_payment_due_at')) {
+            if (! Schema::hasColumn('order', 'order_payment_due_at')) {
                 $table->dateTime('order_payment_due_at')->nullable()->after('order_payment_time');
             }
-            if (!Schema::hasColumn('order', 'order_payment_url')) {
+            if (! Schema::hasColumn('order', 'order_payment_url')) {
                 $table->longText('order_payment_url')->nullable()->after('order_payment_due_at');
             }
         });
