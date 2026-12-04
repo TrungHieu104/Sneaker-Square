@@ -9,12 +9,12 @@ test.describe('Sneaker Square E2E Flows', () => {
   });
 
   test('Tìm kiếm sản phẩm và mở trang chi tiết', async ({ page }) => {
-    await page.goto('/shop');
-    await expect(page).toHaveURL(/\/shop/);
-    const firstProduct = page.locator('a[href*="/product/"]').first();
+    await page.goto('/san-pham');
+    await expect(page).toHaveURL(/\/san-pham/);
+    const firstProduct = page.locator('a[href*="/san-pham/"]').first();
     if (await firstProduct.count()) {
       await firstProduct.click();
-      await expect(page).toHaveURL(/\/product\//);
+      await expect(page).toHaveURL(/\/san-pham\//);
     }
   });
 

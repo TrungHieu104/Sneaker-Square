@@ -13,7 +13,7 @@ export const options = {
 const BASE_URL = __ENV.BASE_URL || 'http://127.0.0.1:8000';
 
 export default function () {
-  const listRes = http.get(`${BASE_URL}/shop`);
+  const listRes = http.get(`${BASE_URL}/san-pham`);
   check(listRes, {
     'shop status 200': (r) => r.status === 200,
   });
