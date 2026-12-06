@@ -122,7 +122,10 @@ class HomeController extends Controller
 
     public function policyDetail(string $pageSlug = '')
     {
-        $pageId = PageModel::policies()->where('page_slug', $pageSlug)->value('page_id');
+        $normalizedSlug = preg_replace('/\.html$/', '', $pageSlug);
+        $pageId = PageModel::policies()
+            ->whereIn('page_slug', array_unique([$pageSlug, $normalizedSlug]))
+            ->value('page_id');
         if ($pageId == null) {
             Session::flash('iconMessage', 'info');
 

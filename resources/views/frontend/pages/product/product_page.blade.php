@@ -41,6 +41,37 @@
     <div class="container-fluid px-5 my-5">
         <div class="row">
             <div class="col-xl-3 col-lg-4 col-md-5">
+                <button class="head w-100 border-0 d-flex justify-content-between align-items-center mb-3 d-md-none"
+                    type="button" data-bs-toggle="collapse" data-bs-target="#mobileFilterCollapse"
+                    aria-expanded="false" aria-controls="mobileFilterCollapse">
+                    <span>Bộ lọc sản phẩm</span>
+                    <i class="fas fa-sliders-h"></i>
+                </button>
+                <div class="collapse d-md-block" id="mobileFilterCollapse">
+                    <div class="sidebar-categories mb-3">
+                        <div class="head">Khoảng giá</div>
+                        <form method="GET" action="{{ url()->current() }}" class="p-3 bg-white border border-top-0">
+                            <div class="row g-2 mb-2">
+                                <div class="col-6">
+                                    <input type="number" name="min_price" class="form-control form-control-sm rounded-0"
+                                        placeholder="Từ (đ)" min="0" value="{{ request('min_price') }}">
+                                </div>
+                                <div class="col-6">
+                                    <input type="number" name="max_price" class="form-control form-control-sm rounded-0"
+                                        placeholder="Đến (đ)" min="0" value="{{ request('max_price') }}">
+                                </div>
+                            </div>
+                            @if (request('sort'))
+                                <input type="hidden" name="sort" value="{{ request('sort') }}">
+                            @endif
+                            @if (request('keyword'))
+                                <input type="hidden" name="keyword" value="{{ request('keyword') }}">
+                            @endif
+                            <button type="submit" class="primary-btn w-100 rounded-0 py-2" style="line-height: 1.5;">
+                                Áp dụng
+                            </button>
+                        </form>
+                    </div>
                 <div class="container-fluid px-0">
                     <div class="accordion mb-3" id="accordionExample">
                         <div class="accordion-item rounded-0 border-0">
@@ -157,6 +188,7 @@
                             </div>
                         </div>
                     </div>
+                </div>
                 </div>
             </div>
             <div class="col-xl-9 col-lg-8 col-md-7">
