@@ -25,7 +25,7 @@ class RegisterRequest extends FormRequest
     {
         return [
             'name' => ['required', 'min:5', 'max:30'],
-            'email' => 'required|email|ends_with:@gmail.com|unique:users,email',
+            'email' => 'required|email|unique:users,email',
             'password' => [
                 'required',
                 Password::min(8)

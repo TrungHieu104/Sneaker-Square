@@ -144,7 +144,7 @@ class AccountRegisterTest extends TestCase
             'họ tên quá dài' => [['name' => str_repeat('a', 31)], 'name', 'Họ và tên quá dài'],
             'thiếu email' => [['email' => ''], 'email', 'Bạn chưa nhập email'],
             'email sai cú pháp' => [['email' => 'khong-phai-email'], 'email', 'Nhập email chưa đúng'],
-            'email không phải gmail' => [['email' => 'khach@yahoo.com'], 'email', 'Bạn nhập email sai định dạng'],
+            'email sai định dạng' => [['email' => 'khach-khong-hop-le'], 'email', 'Nhập email chưa đúng'],
             'thiếu mật khẩu' => [['password' => ''], 'password', 'Vui lòng nhập mật khẩu'],
             'mật khẩu không có chữ hoa' => [['password' => 'matkhau@123', 'same_password' => 'matkhau@123'], 'password', 'Mật khẩu phải có chữ in hoa'],
             'mật khẩu không có số' => [['password' => 'MatKhau@abc', 'same_password' => 'MatKhau@abc'], 'password', 'Mật khẩu phải có số'],

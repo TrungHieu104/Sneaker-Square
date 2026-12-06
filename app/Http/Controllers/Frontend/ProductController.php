@@ -66,6 +66,15 @@ class ProductController extends Controller
             });
         }
 
+        $minPrice = $request->filled('min_price') ? max(0, (int) $request->input('min_price')) : null;
+        $maxPrice = $request->filled('max_price') ? max(0, (int) $request->input('max_price')) : null;
+        if ($minPrice !== null) {
+            $getAllProduct->where('pro_price', '>=', $minPrice);
+        }
+        if ($maxPrice !== null && $maxPrice > 0) {
+            $getAllProduct->where('pro_price', '<=', $maxPrice);
+        }
+
         $this->applySort($getAllProduct, $request['sort']);
 
         $reqSort = $request['sort'];
