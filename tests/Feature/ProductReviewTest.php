@@ -154,6 +154,38 @@ class ProductReviewTest extends TestCase
         $this->assertSame($this->userId, (int) $review->user_id);
     }
 
+    public function test_a_review_may_leave_a_non_gmail_address(): void
+    {
+        $product = $this->makeProduct('nike-email-khac');
+        $this->recordCompletedPurchase($product, $this->userId);
+
+        $this->actingAs(UserModel::find($this->userId))
+            ->post(route('comments.store', $product->pro_id), [
+                'comment_content' => 'Giày đi rất êm, đúng mô tả.',
+                'comment_email' => 'reviewer@yahoo.com',
+                'rating' => 5,
+            ])
+            ->assertSessionHasNoErrors();
+
+        $this->assertTrue(CommentModel::where('pro_id', $product->pro_id)->exists());
+    }
+
+    public function test_a_review_email_without_a_dotted_domain_is_rejected(): void
+    {
+        $product = $this->makeProduct('nike-email-sai');
+        $this->recordCompletedPurchase($product, $this->userId);
+
+        $this->actingAs(UserModel::find($this->userId))
+            ->post(route('comments.store', $product->pro_id), [
+                'comment_content' => 'Giày đi rất êm, đúng mô tả.',
+                'comment_email' => 'reviewer@abc',
+                'rating' => 5,
+            ])
+            ->assertSessionHasErrors(['comment_email' => 'Nhập email chưa đúng định dạng!']);
+
+        $this->assertFalse(CommentModel::where('pro_id', $product->pro_id)->exists());
+    }
+
     public function test_a_customer_who_never_bought_it_cannot_review_it(): void
     {
         $product = $this->makeProduct('nike-chua-mua');

@@ -25,7 +25,7 @@ class RegisterRequest extends FormRequest
     {
         return [
             'name' => ['required', 'min:5', 'max:30'],
-            'email' => 'required|email|unique:users,email',
+            'email' => 'required|email:filter|unique:users,email',
             'password' => [
                 'required',
                 Password::min(8)
@@ -47,7 +47,6 @@ class RegisterRequest extends FormRequest
             'name.max' => 'Họ và tên quá dài',
             'email.unique' => 'Email này đã tồn tại',
             'email.required' => 'Bạn chưa nhập email',
-            'email.ends_with' => 'Bạn nhập email sai định dạng',
             'email.email' => 'Nhập email chưa đúng',
             'password.same' => 'Mật khẩu không khớp',
             'password.required' => 'Vui lòng nhập mật khẩu',

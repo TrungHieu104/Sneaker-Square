@@ -97,8 +97,7 @@ class UserEventLoggingTest extends TestCase
 
     public function test_dang_nhap_thi_nhan_lai_lich_su_luc_chua_dang_nhap(): void
     {
-        // LoginRequest only takes a gmail address and a password with a capital
-        // letter and a digit.
+        // LoginRequest only takes a password with a capital letter and a digit.
         $user = $this->makeUser(email: 'khachhang@gmail.com', username: 'khachgmail');
         $user->password = Hash::make('SecretPass123!');
         $user->save();

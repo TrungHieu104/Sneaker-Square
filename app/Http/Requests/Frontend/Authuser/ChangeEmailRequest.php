@@ -23,7 +23,7 @@ class ChangeEmailRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => 'required|email|ends_with:@gmail.com|unique:users,email',
+            'email' => 'required|email:filter|unique:users,email',
         ];
     }
 
@@ -32,7 +32,6 @@ class ChangeEmailRequest extends FormRequest
         return [
             'email.unique' => 'Email này đã tồn tại',
             'email.required' => 'Bạn chưa nhập email',
-            'email.ends_with' => 'Bạn nhập email sai định dạng',
             'email.email' => 'Nhập email chưa đúng',
         ];
     }

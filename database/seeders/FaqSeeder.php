@@ -50,7 +50,7 @@ class FaqSeeder extends Seeder
                 'Tôi lưu sản phẩm yêu thích thế nào?' => '<p>Bấm <b>Thêm mục yêu thích</b> ở trang sản phẩm. Bạn cần đăng nhập; danh sách nằm ở trang <a href="/san-pham-yeu-thich">Sản phẩm yêu thích</a>.</p>',
             ],
             'Tài khoản & ví SPay' => [
-                'Tôi đăng ký tài khoản bằng email nào?' => '<p>Shop nhận email Gmail (đuôi @gmail.com) khi đăng ký tài khoản.</p>',
+                'Tôi đăng ký tài khoản bằng email nào?' => '<p>Shop nhận mọi địa chỉ email hợp lệ, không riêng Gmail. Shop gửi link xác nhận vào email đó sau khi bạn đăng ký.</p>',
                 'Nạp tiền vào ví SPay thế nào?' => '<p>Vào trang <b>Ví của tôi</b>, chọn nạp qua MoMo hoặc VNPay. Mỗi lần nạp từ 10.000đ đến 50.000.000đ.</p>',
                 'Tôi quên mật khẩu thì làm sao?' => '<p>Vào trang <a href="/quen-mat-khau">Quên mật khẩu</a>, nhập email tài khoản. Shop gửi link để bạn đặt mật khẩu mới.</p>',
                 'Tôi đăng nhập bằng Google hoặc Facebook được không?' => '<p>Được. Nếu email đó đã đăng ký tài khoản bằng mật khẩu, bạn đăng nhập bằng email và mật khẩu như trước.</p>',

@@ -25,7 +25,7 @@ class LoginRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'email' => 'required|email|ends_with:@gmail.com',
+            'email' => 'required|email:filter',
             'password' => [
                 'required',
                 Password::min(8)
@@ -59,7 +59,6 @@ class LoginRequest extends FormRequest
         return [
             'email.required' => 'Bạn chưa nhập email',
             'email.email' => 'Nhập email chưa đúng',
-            'email.ends_with' => 'Email nhập chưa đúng định dạng',
             'password.required' => 'Bạn chưa nhập mật khẩu',
             'password.min' => 'Mật khẩu từ 8 ký tự trở lên',
             'password.mixed' => 'Mật khẩu phải có chữ in hoa',

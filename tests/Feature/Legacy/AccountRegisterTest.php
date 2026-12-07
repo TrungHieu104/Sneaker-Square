@@ -86,6 +86,26 @@ class AccountRegisterTest extends TestCase
         $this->assertAuthenticatedAs(UserModel::where('email', self::EMAIL)->firstOrFail());
     }
 
+    public function test_dang_ky_bang_email_khong_phai_gmail_roi_dang_nhap_duoc(): void
+    {
+        $this->post(route('user.register_post'), $this->form(['email' => 'khachmoi@yahoo.com']))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('user.login'));
+
+        $this->post(route('user.login_post'), ['email' => 'khachmoi@yahoo.com', 'password' => self::PASSWORD])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('home.page'));
+        $this->assertAuthenticatedAs(UserModel::where('email', 'khachmoi@yahoo.com')->firstOrFail());
+    }
+
+    public function test_dang_nhap_bang_email_ten_mien_khong_co_dau_cham_bi_tu_choi(): void
+    {
+        $this->post(route('user.login_post'), ['email' => 'khachmoi@localhost', 'password' => self::PASSWORD])
+            ->assertSessionHasErrors(['email' => 'Nhập email chưa đúng']);
+
+        $this->assertGuest();
+    }
+
     public function test_mat_khau_co_ky_tu_dac_biet_nhu_dau_nho_hon_van_dang_nhap_duoc(): void
     {
         $password = 'Abc<12345!';
@@ -144,6 +164,9 @@ class AccountRegisterTest extends TestCase
             'họ tên quá dài' => [['name' => str_repeat('a', 31)], 'name', 'Họ và tên quá dài'],
             'thiếu email' => [['email' => ''], 'email', 'Bạn chưa nhập email'],
             'email sai cú pháp' => [['email' => 'khong-phai-email'], 'email', 'Nhập email chưa đúng'],
+            'tên miền email không có dấu chấm' => [['email' => 'khachmoi@abc'], 'email', 'Nhập email chưa đúng'],
+            'email có dấu cách' => [['email' => 'khach moi@yahoo.com'], 'email', 'Nhập email chưa đúng'],
+            'tên miền email có hai dấu chấm liền' => [['email' => 'khachmoi@yahoo..com'], 'email', 'Nhập email chưa đúng'],
             'email sai định dạng' => [['email' => 'khach-khong-hop-le'], 'email', 'Nhập email chưa đúng'],
             'thiếu mật khẩu' => [['password' => ''], 'password', 'Vui lòng nhập mật khẩu'],
             'mật khẩu không có chữ hoa' => [['password' => 'matkhau@123', 'same_password' => 'matkhau@123'], 'password', 'Mật khẩu phải có chữ in hoa'],

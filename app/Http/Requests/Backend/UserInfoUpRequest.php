@@ -26,7 +26,7 @@ class UserInfoUpRequest extends FormRequest
         return [
             'name' => ['required', 'min:3', 'max:50'],
             'username' => ['required', 'min:5', 'max:50', Rule::unique('users', 'username')->ignore(request()->id, 'user_id')],
-            'email' => ['required', 'email', 'ends_with:@gmail.com', Rule::unique('users', 'email')->ignore(request()->id, 'user_id')],
+            'email' => ['required', 'email:filter', Rule::unique('users', 'email')->ignore(request()->id, 'user_id')],
         ];
     }
 
@@ -43,7 +43,6 @@ class UserInfoUpRequest extends FormRequest
             'email.required' => 'Bạn chưa nhập email!',
             'email.unique' => 'Email đã được đăng ký!',
             'email.email' => 'Email nhập không đúng định dạng!',
-            'email.ends_with' => 'Email phải có đuôi là @gmail.com!',
 
         ];
     }

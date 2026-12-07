@@ -116,6 +116,13 @@ class ShopSettingsPageTest extends TestCase
         $this->assertSame('', app(ShopSettings::class)->shopInfo()['phone']);
     }
 
+    public function test_email_cua_hang_ten_mien_khong_co_dau_cham_bi_tu_choi(): void
+    {
+        $this->actingAs($this->adminWith('Quản trị Thông tin'))
+            ->put(route('setting.update_general'), ['email' => 'lienhe@sneakersquare'] + self::THONG_TIN)
+            ->assertSessionHasErrors(['email' => 'Email không hợp lệ.']);
+    }
+
     public function test_email_va_hoa_don_in_thong_tin_da_cau_hinh(): void
     {
         app(ShopSettings::class)->setShopInfo(self::THONG_TIN);

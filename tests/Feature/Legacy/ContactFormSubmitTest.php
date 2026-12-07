@@ -168,13 +168,22 @@ class ContactFormSubmitTest extends TestCase
         $this->assertDatabaseCount('contact_forms', 0);
     }
 
-    public function test_email_khong_phai_gmail_bi_tu_choi(): void
+    public function test_email_co_dau_cach_hoac_ten_mien_sai_bi_tu_choi(): void
     {
-        $this->submit($this->validMessage(['email' => 'khach@example.test']))
-            ->assertSessionHasErrors(['email' => 'Bạn nhập email sai định dạng']);
+        foreach (['khach hang@yahoo.com', 'khach@abc', 'khach@yahoo..com'] as $email) {
+            $this->submit($this->validMessage(['email' => $email]))
+                ->assertSessionHasErrors(['email' => 'Nhập email chưa đúng']);
+        }
 
         $this->assertDatabaseCount('contact_forms', 0);
-        Mail::assertNothingQueued();
+    }
+
+    public function test_email_khong_phai_gmail_van_gui_duoc(): void
+    {
+        $this->submit($this->validMessage(['email' => 'khach@yahoo.com']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('contact_forms', ['email' => 'khach@yahoo.com']);
     }
 
     public function test_tieu_de_qua_255_ky_tu_bi_tu_choi(): void

@@ -19,7 +19,7 @@ class ShopInfoRequest extends FormRequest
         return [
             'address' => ['required', 'string', 'max:255'],
             'phone' => ['required', 'regex:/^\d{8,11}$/'],
-            'email' => ['required', 'email', 'max:255'],
+            'email' => ['required', 'email:filter', 'max:255'],
             'map_embed' => ['nullable', 'string', 'max:5000'],
             'fanpage_embed' => ['nullable', 'string', 'max:5000'],
         ];

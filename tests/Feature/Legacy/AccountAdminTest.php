@@ -198,6 +198,16 @@ class AccountAdminTest extends TestCase
         $this->assertTrue(Hash::check(self::PASSWORD, $user->password));
     }
 
+    public function test_them_tai_khoan_quan_tri_voi_email_khong_phai_gmail(): void
+    {
+        $this->actingAs($this->manager)
+            ->post(route('account.store'), $this->newStaffForm(['email' => 'nhanvienmoi@outlook.com']))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('account.index'));
+
+        $this->assertTrue(UserModel::where('email', 'nhanvienmoi@outlook.com')->exists());
+    }
+
     public function test_tai_khoan_vua_them_dang_nhap_trang_quan_tri_duoc(): void
     {
         $this->actingAs($this->manager)->post(route('account.store'), $this->newStaffForm());
@@ -231,7 +241,7 @@ class AccountAdminTest extends TestCase
             'tên đăng nhập đã có' => [['username' => 'quanly'], 'username', 'Tên đăng nhập đã tồn tại!'],
             'thiếu email' => [['email' => ''], 'email', 'Bạn chưa nhập email!'],
             'email sai cú pháp' => [['email' => 'khong-phai-email'], 'email', 'Email nhập không đúng định dạng!'],
-            'email không phải gmail' => [['email' => 'nhanvien@yahoo.com'], 'email', 'Email phải có đuôi là @gmail.com!'],
+            'tên miền email không có dấu chấm' => [['email' => 'taikhoan@abc'], 'email', 'Email nhập không đúng định dạng!'],
             'email đã có' => [['email' => 'quanly@gmail.com'], 'email', 'Email đã được đăng ký!'],
             'thiếu mật khẩu' => [['passwords' => ''], 'passwords', 'Vui lòng nhập mật khẩu!'],
             'mật khẩu quá ngắn' => [['passwords' => 'Ab@1', 'confirm-pass' => 'Ab@1'], 'passwords', 'Mật khẩu ít nhất 8 kí tự!'],
@@ -298,6 +308,18 @@ class AccountAdminTest extends TestCase
         $this->assertTrue(Hash::check('secret-password', $staff->password));
     }
 
+    public function test_cap_nhat_tai_khoan_quan_tri_sang_email_khong_phai_gmail(): void
+    {
+        $staff = $this->staff('nhanvien@gmail.com', 'nhanvienkho');
+
+        $this->actingAs($this->manager)
+            ->put(route('account.update', $staff->user_id), $this->editForm($staff, ['email' => 'nhanvien@sneakersquare.vn']))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('account.index'));
+
+        $this->assertSame('nhanvien@sneakersquare.vn', $staff->fresh()->email);
+    }
+
     public function test_cap_nhat_giu_nguyen_ten_dang_nhap_va_email_cu_thi_duoc(): void
     {
         $staff = $this->staff('nhanvien@gmail.com', 'nhanvienkho');
@@ -334,7 +356,7 @@ class AccountAdminTest extends TestCase
             'tên đăng nhập của người khác' => [['username' => 'quanly'], 'username', 'Tên đăng nhập đã tồn tại!'],
             'thiếu email' => [['email' => ''], 'email', 'Bạn chưa nhập email!'],
             'email sai cú pháp' => [['email' => 'khong-phai-email'], 'email', 'Email nhập không đúng định dạng!'],
-            'email không phải gmail' => [['email' => 'nhanvien@yahoo.com'], 'email', 'Email phải có đuôi là @gmail.com!'],
+            'tên miền email không có dấu chấm' => [['email' => 'taikhoan@abc'], 'email', 'Email nhập không đúng định dạng!'],
             'email của người khác' => [['email' => 'quanly@gmail.com'], 'email', 'Email đã được đăng ký!'],
         ];
     }
@@ -399,6 +421,15 @@ class AccountAdminTest extends TestCase
         $this->assertSame('quanlymoi@gmail.com', $this->manager->email);
     }
 
+    public function test_cap_nhat_thong_tin_ca_nhan_bang_email_khong_phai_gmail(): void
+    {
+        $this->actingAs($this->manager)
+            ->post(route('account.updateinfo', $this->manager->user_id), $this->editForm($this->manager, ['email' => 'quanly@yahoo.com']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('quanly@yahoo.com', $this->manager->fresh()->email);
+    }
+
     public function test_cap_nhat_thong_tin_cua_nguoi_khac_bi_tu_choi(): void
     {
         $staff = $this->staff('nhanvien@gmail.com', 'nhanvienkho');
@@ -425,7 +456,7 @@ class AccountAdminTest extends TestCase
             'tên đăng nhập của người khác' => [['username' => 'nhanvienkho'], 'username', 'Tên đăng nhập đã tồn tại!'],
             'thiếu email' => [['email' => ''], 'email', 'Bạn chưa nhập email!'],
             'email sai cú pháp' => [['email' => 'khong-phai-email'], 'email', 'Email nhập không đúng định dạng!'],
-            'email không phải gmail' => [['email' => 'quanly@yahoo.com'], 'email', 'Email phải có đuôi là @gmail.com!'],
+            'tên miền email không có dấu chấm' => [['email' => 'taikhoan@abc'], 'email', 'Email nhập không đúng định dạng!'],
             'email của người khác' => [['email' => 'nhanvien@gmail.com'], 'email', 'Email đã được đăng ký!'],
         ];
     }

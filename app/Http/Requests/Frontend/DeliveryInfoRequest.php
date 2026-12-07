@@ -27,7 +27,7 @@ class DeliveryInfoRequest extends FormRequest
         return [
             'info_name' => ['required', 'min:3', 'max:50'],
             'info_address' => ['required', 'min:3', 'max:50'],
-            'info_email' => 'required|email|ends_with:@gmail.com',
+            'info_email' => 'required|email:filter',
             'info_phone' => ['required', 'min:10', 'max:11', 'numeric'],
             'info_province' => 'required',
             'info_district' => 'required',
@@ -48,7 +48,6 @@ class DeliveryInfoRequest extends FormRequest
             'info_address.min' => self::NAME_LENGTH,
             'info_email.required' => 'Vui lòng nhập email',
             'info_email.email' => 'Nhập sai định dạng email',
-            'info_email.ends_with' => 'Gmail phải kết thúc bằng "@gmail.com"',
             'info_phone.required' => 'Vui lòng nhập số điện thoại',
             'info_phone.min' => 'Nhập số điện thoại từ 10 - 11 ký tự',
             'info_phone.max' => 'Nhập số điện thoại từ 10 - 11 ký tự',
