@@ -52,6 +52,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" />
     <link rel="stylesheet" href="{{ asset_v('frontend/css/main.css') }}">
     <link rel="stylesheet" href="{{ asset_v('frontend/css/assistant.css') }}">
+    <link rel="stylesheet" href="{{ asset_v('frontend/css/search.css') }}">
     <link rel="stylesheet" href="{{ asset_v('frontend/mmenu/demo.css') }}">
     <link rel="stylesheet" href="{{ asset('frontend/aos/aos.css') }}">
     <link rel="stylesheet" href="{{ asset('frontend/css/animate.css') }}">
@@ -96,8 +97,7 @@
     <script src="{{ asset('frontend/js/app.js') }}?v={{ filemtime(public_path('frontend/js/app.js')) }}"></script>
     <script src="{{ asset('frontend/js/easing.js') }}"></script>
 
-    <!-- JavaScript Mmenu -->
-    <script src="{{ asset('frontend/js/product_slide.js') }}"></script>
+    <script src="{{ asset_v('frontend/js/search.js') }}"></script>
 
     <!-- JavaScript Slick -->
     <script type="text/javascript" src="https://cdn.jsdelivr.net/npm/slick-carousel@1.8.1/slick/slick.min.js"></script>
@@ -119,7 +119,7 @@
 	<script src="{{ asset_v('frontend/js/assistant.js') }}" defer></script>
 	<script src="{{asset('frontend/ajax/wishlist.js')}}"></script>
 	<script src="{{ asset_v('frontend/ajax/delivery.js') }}"></script>
-	<script src="{{asset('frontend/ajax/filter_product.js')}}"></script>
+	<script src="{{ asset_v('frontend/ajax/filter_product.js') }}"></script>
 	<script src="{{asset('frontend/js/jquery.magnific-popup.min.js')}}"></script>
 	<script src="{{ asset_v('frontend/js/validate_product_checkout.js') }}"></script>
 	<script src="{{ asset('backend/js/sweetalert.min.js') }}"></script>

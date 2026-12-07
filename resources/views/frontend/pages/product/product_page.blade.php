@@ -1,22 +1,16 @@
 @extends('frontend.index')
 
-@if ($getOneCate)
-    @section('title')
-        {{$getOneCate->cate_name}}
-    @endsection
-@elseif (url()->current() == route('product.hot'))
-    @section('title')
-        Sản phẩm nổi bật tại Sneaker Square
-    @endsection
-@elseif (url()->current() == route('product.sale'))
-    @section('title')
-        Sản phẩm đang sale tại Sneaker Square
-    @endsection
-@else
-    @section('title')
-        Tất cả sản phẩm tại Sneaker Square
-    @endsection
-@endif
+@section('title')
+    {{ $filters->title($getAllCate) }}
+@endsection
+
+@push('css-access')
+    <link rel="stylesheet" href="{{ asset_v('frontend/css/product-filter.css') }}">
+@endpush
+
+@push('script-access')
+    <script src="{{ asset_v('frontend/js/product-filter.js') }}"></script>
+@endpush
 
 @section('banner')
     <!-- Start banner Area -->
@@ -41,160 +35,18 @@
     <div class="container-fluid px-5 my-5">
         <div class="row">
             <div class="col-xl-3 col-lg-4 col-md-5">
-                <button class="head w-100 border-0 d-flex justify-content-between align-items-center mb-3 d-md-none"
-                    type="button" data-bs-toggle="collapse" data-bs-target="#mobileFilterCollapse"
-                    aria-expanded="false" aria-controls="mobileFilterCollapse">
-                    <span>Bộ lọc sản phẩm</span>
-                    <i class="fas fa-sliders-h"></i>
-                </button>
-                <div class="collapse d-md-block" id="mobileFilterCollapse">
-                    <div class="sidebar-categories mb-3">
-                        <div class="head">Khoảng giá</div>
-                        <form method="GET" action="{{ url()->current() }}" class="p-3 bg-white border border-top-0">
-                            <div class="row g-2 mb-2">
-                                <div class="col-6">
-                                    <input type="number" name="min_price" class="form-control form-control-sm rounded-0"
-                                        placeholder="Từ (đ)" min="0" value="{{ request('min_price') }}">
-                                </div>
-                                <div class="col-6">
-                                    <input type="number" name="max_price" class="form-control form-control-sm rounded-0"
-                                        placeholder="Đến (đ)" min="0" value="{{ request('max_price') }}">
-                                </div>
-                            </div>
-                            @if (request('sort'))
-                                <input type="hidden" name="sort" value="{{ request('sort') }}">
-                            @endif
-                            @if (request('keyword'))
-                                <input type="hidden" name="keyword" value="{{ request('keyword') }}">
-                            @endif
-                            <button type="submit" class="primary-btn w-100 rounded-0 py-2" style="line-height: 1.5;">
-                                Áp dụng
-                            </button>
-                        </form>
-                    </div>
-                <div class="container-fluid px-0">
-                    <div class="accordion mb-3" id="accordionExample">
-                        <div class="accordion-item rounded-0 border-0">
-                            <div class="sidebar-categories">
-                                <div class="accordion-header">
-                                    @if (count($getAllCate) > 0)
-                                        @foreach ($getAllCate as $item)
-                                            @if ($item->cate_id == 1)
-                                                <button class="accordion-button head rounded-0" type="button" data-bs-toggle="collapse"
-                                                    data-bs-target="#collapseOne" aria-expanded="true" aria-controls="collapseOne">
-                                                        {{$item->cate_name}}
-                                                    <i class="fas fa-chevron-down"></i>
-                                                </button>
-                                            @endif
-                                        @endforeach
-                                    @endif
-                                </div>
-                                <div id="collapseOne" class="accordion-collapse collapse show"
-                                    data-bs-parent="#accordionExample">
-                                    <ul class="main-categories">
-                                        @if (count($getAllCate) > 0)
-                                            @foreach ($getAllCate as $itemCate)
-                                                @if ($itemCate->cate_parent_id == 1)
-                                                    @if ($itemCate->get_products_in_cate_count != 0)
-                                                        <li class="main-nav-list">
-                                                            <a data-toggle="collapse" class="{{( (url()->current()) == (route('product.by.cate', $itemCate->cate_slug)) ) ? 'active' : ''}}" href="{{route('product.by.cate', $itemCate->cate_slug)}}" aria-expanded="false"
-                                                                aria-controls="fruitsVegetable">
-                                                                <span class="lnr lnr-arrow-right"></span>{{$itemCate->cate_name}}<span
-                                                                    class="number">({{ $itemCate->get_products_in_cate_count }})</span>
-                                                            </a>
-                                                        </li>
-                                                    @endif
-                                                @endif
-                                            @endforeach
-                                        @endif
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="accordion mb-3" id="accordionExample1">
-                        <div class="accordion-item rounded-0 border-0">
-                            <div class="sidebar-categories">
-                                <div class="accordion-header">
-                                    <button class="accordion-button head rounded-0" type="button" data-bs-toggle="collapse"
-                                        data-bs-target="#collapseTwo" aria-expanded="true" aria-controls="collapseTwo">
-                                        Đặc điểm
-                                        <i class="fas fa-chevron-down"></i>
-                                    </button>
-                                </div>
-                                <div id="collapseTwo" class="accordion-collapse collapse show"
-                                    data-bs-parent="#accordionExample2">
-                                    <ul class="main-categories">
-                                        <li class="main-nav-list">
-                                            <a data-toggle="collapse" 
-                                                class="{{( (url()->current()) == (route('product.hot')) ) ? 'active' : ''}}" 
-                                                href="{{route('product.hot')}}" 
-                                                aria-expanded="false"
-                                                aria-controls="fruitsVegetable">
-                                                <span class="lnr lnr-arrow-right"></span>Sản phẩm hot<span
-                                                    class="number">
-                                                    ({{ count($getHotProduct) }})
-                                                </span>
-                                            </a>
-                                        </li>
-                                        <li class="main-nav-list">
-                                            <a data-toggle="collapse" 
-                                                class="{{( (url()->current()) == (route('product.sale')) ) ? 'active' : ''}}" 
-                                                href="{{route('product.sale')}}" 
-                                                aria-expanded="false"
-                                                aria-controls="fruitsVegetable">
-                                                <span class="lnr lnr-arrow-right"></span>Sản phẩm sale<span
-                                                    class="number">
-                                                    ({{ count($getSaleProduct) }})
-                                                </span>
-                                            </a>
-                                        </li>
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="accordion mb-3" id="accordionExample2">
-                        <div class="accordion-item rounded-0 border-0">
-                            <div class="sidebar-categories">
-                                <div class="accordion-header">
-                                    <button class="accordion-button head rounded-0" type="button"
-                                        data-bs-toggle="collapse" data-bs-target="#collapseThree" aria-expanded="true"
-                                        aria-controls="collapseThree">
-                                        Phụ kiện
-                                        <i class="fas fa-chevron-down"></i>
-                                    </button>
-                                </div>
-                                <div id="collapseThree" class="accordion-collapse collapse show"
-                                    data-bs-parent="#accordionExample2">
-                                    <ul class="main-categories">
-                                        @if (count($getAllCate) > 0)
-                                            @foreach ($getAllCate as $itemCate)
-                                                @if ($itemCate->cate_parent_id == 6)
-                                                    @if ($itemCate->get_products_in_cate_count != 0)
-                                                        <li class="main-nav-list">
-                                                            <a data-toggle="collapse" class="{{( (url()->current()) == (route('product.by.cate', $itemCate->cate_slug)) ) ? 'active' : ''}}" href="{{route('product.by.cate', $itemCate->cate_slug)}}" aria-expanded="false"
-                                                                aria-controls="fruitsVegetable">
-                                                                <span class="lnr lnr-arrow-right"></span>{{$itemCate->cate_name}}<span
-                                                                    class="number">({{ $itemCate->get_products_in_cate_count }})</span>
-                                                            </a>
-                                                        </li>
-                                                    @endif
-                                                @endif
-                                            @endforeach
-                                        @endif
-                                    </ul>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                </div>
+                @include('frontend.pages.product.filter.column')
             </div>
             <div class="col-xl-9 col-lg-8 col-md-7">
                 <!-- Start Filter Bar -->
                 <div class="container-fluid px-0">
-                    <div class="filter-bar d-flex flex-wrap align-items-center justify-content-end" id="filter-bar">
+                    <div class="filter-bar d-flex flex-wrap align-items-center justify-content-between justify-content-md-end gap-2" id="filter-bar">
+                        <button type="button" class="pf-open d-md-none" data-bs-toggle="offcanvas" data-bs-target="#productFilter" aria-controls="productFilter">
+                            <i class="fas fa-sliders-h" aria-hidden="true"></i>Bộ lọc
+                            @if ($activeFilters)
+                                <span class="pf-badge">{{ count($activeFilters) }}</span>
+                            @endif
+                        </button>
                         <div class="box">
                             <form name="sortProduct" id="sortProduct">
                                 <input type="hidden" name="url" id="url" value="{{$url}}">
@@ -235,6 +87,17 @@
                         </div>
                     </div>
                 </div>
+                @if ($activeFilters)
+                    <div class="pf-active">
+                        <span class="pf-active__label">Đang lọc:</span>
+                        @foreach ($activeFilters as $tag)
+                            <a class="pf-tag" href="{{ $tag['remove'] }}" data-filter-link aria-label="Bỏ lọc {{ $tag['label'] }}">
+                                {{ $tag['label'] }}<i class="fas fa-times" aria-hidden="true"></i>
+                            </a>
+                        @endforeach
+                        <a class="pf-active__clear" href="{{ route('product.page') }}">Xoá tất cả</a>
+                    </div>
+                @endif
                 <!-- End Filter Bar -->
 
                 <!-- Start Best Seller -->

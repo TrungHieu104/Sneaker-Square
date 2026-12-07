@@ -12,6 +12,9 @@ use App\Models\ProductQuantityModel as Quantity;
 use App\Models\SizeModel as Size;
 use App\Models\UserEventModel;
 use App\Services\Analytics\Recommender;
+use App\Services\ProductListingFacets;
+use App\Services\ProductListingFilters;
+use App\Services\ShoeSizeMemory;
 use App\Services\UserEventLog;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,67 +38,52 @@ class ProductController extends Controller
         View::share('keyword', $request->input('keyword'));
     }
 
-    public function index(Request $request)
+    public function index(Request $request, ShoeSizeMemory $sizeMemory)
     {
-        $url = Route::getFacadeRoot()->current()->uri;
-        $getAllCate = Category::withCount('getProductsInCate')
-            ->where('cate_hidden', 1)->orderBy('cate_sort', 'asc')->get();
+        $filters = ProductListingFilters::fromRequest($request);
         $getAllProduct = Product::withRatingSummary()->withPriceRange()->released();
-        $getAccessories = Category::with([
-            // The accessories block on product_page.blade.php draws stars for
-            // every product in these categories, so load the ratings with them.
-            'getProductsInCate' => fn ($products) => $products->released()->withRatingSummary()->withPriceRange(),
-        ])->where('cate_parent_id', 6)->where('cate_hidden', 1)->get();
-        $getOneCate = Category::where(['cate_slug' => $request->route('cate_slug'), 'cate_hidden' => 1])->first();
-        $getHotProduct = Product::withRatingSummary()->withPriceRange()->where('pro_hot', 1)->released()->get();
-        $getSaleProduct = Product::withRatingSummary()->withPriceRange()->onSale()->released()->get();
+        $filters->apply($getAllProduct);
+        $this->applySort($getAllProduct, $filters->sort);
 
-        if ($getOneCate) {
-            $getAllProduct = $getOneCate->getProductsInCate()->withRatingSummary()->withPriceRange()->released();
-        } elseif (url()->current() == route('product.hot')) {
-            $getAllProduct = $getAllProduct->where('pro_hot', 1);
-        } elseif (url()->current() == route('product.sale')) {
-            $getAllProduct = $getAllProduct->onSale();
-        }
-
-        $keyword = $request->input('keyword');
-        $keyword = trim(strip_tags($keyword));
-        if ($keyword) {
-            $getAllProduct->where(function ($query) use ($keyword) {
-                $query->where('pro_name', 'like', '%'.$keyword.'%');
-            });
-        }
-
-        $minPrice = $request->filled('min_price') ? max(0, (int) $request->input('min_price')) : null;
-        $maxPrice = $request->filled('max_price') ? max(0, (int) $request->input('max_price')) : null;
-        if ($minPrice !== null) {
-            $getAllProduct->where('pro_price', '>=', $minPrice);
-        }
-        if ($maxPrice !== null && $maxPrice > 0) {
-            $getAllProduct->where('pro_price', '<=', $maxPrice);
-        }
-
-        $this->applySort($getAllProduct, $request['sort']);
-
-        $reqSort = $request['sort'];
         $found = $getAllProduct->count();
-        $this->recordBrowsing($request, $keyword, $found);
+        $this->recordBrowsing($request, $filters->keyword ?? '', $found);
 
         if ($found === 0) {
             Session::flash('iconMessage', 'info');
 
             return redirect()->back()->with('message', 'Không tìm thấy sản phẩm nào.');
         }
-        $getAllProduct = $getAllProduct->paginate(9);
+        $getAllProduct = $getAllProduct->paginate(9, total: $found)->appends($filters->query());
         if ($request->ajax()) {
             return response()->json([
-                'view' => View::make('frontend.pages.product.product_filter')
-                    ->with(compact('getAllCate', 'getAllProduct', 'url', 'reqSort', 'getOneCate', 'getAccessories', 'keyword'))
-                    ->render(),
+                'view' => View::make('frontend.pages.product.product_filter', compact('getAllProduct'))->render(),
             ]);
-        } else {
-            return view('frontend.pages.product.product_page', compact('getAllCate', 'getAllProduct', 'getHotProduct', 'getSaleProduct', 'url', 'reqSort', 'getOneCate', 'getAccessories', 'keyword'));
         }
+
+        $url = Route::getFacadeRoot()->current()->uri;
+        $getAllCate = Category::withCount('getProductsInCate')
+            ->where('cate_hidden', 1)->orderBy('cate_sort', 'asc')->get();
+        $getAccessories = Category::with([
+            // The accessories block on product_page.blade.php draws stars for
+            // every product in these categories, so load the ratings with them.
+            'getProductsInCate' => fn ($products) => $products->released()->withRatingSummary()->withPriceRange(),
+        ])->where('cate_parent_id', 6)->where('cate_hidden', 1)->get();
+
+        $facets = new ProductListingFacets($filters);
+
+        return view('frontend.pages.product.product_page', [
+            'getAllCate' => $getAllCate,
+            'getAllProduct' => $getAllProduct,
+            'getAccessories' => $getAccessories,
+            'url' => $url,
+            'filters' => $filters,
+            'activeFilters' => $filters->active($getAllCate),
+            'priceCeiling' => $filters->priceCeiling(),
+            'categoryCounts' => $facets->categories(),
+            'sizeCounts' => $facets->sizes(),
+            'toggleCounts' => $facets->toggles(),
+            'mySize' => $sizeMemory->remembered(),
+        ]);
     }
 
     /**

@@ -93,8 +93,8 @@ Route::group(['middleware' => 'web'], function () {
     // Route Product
     Route::get('/san-pham', [ProductController::class, 'index'])->name('product.page');
     Route::get('/danh-muc/{cate_slug}', [ProductController::class, 'index'])->name('product.by.cate');
-    Route::get('/san-pham-hot', [ProductController::class, 'index'])->name('product.hot');
-    Route::get('/san-pham-sale', [ProductController::class, 'index'])->name('product.sale');
+    Route::permanentRedirect('/san-pham-hot', '/san-pham?hot=1')->name('product.hot');
+    Route::permanentRedirect('/san-pham-sale', '/san-pham?giam-gia=1')->name('product.sale');
     Route::get('/san-pham/{pro_slug}', [ProductController::class, 'detail'])->name('product.detail');
 
     // The suggestion is one person's own, so none of it may come from the shared cache.
@@ -112,6 +112,7 @@ Route::group(['middleware' => 'web'], function () {
     Route::post('/tro-ly/chuyen-nhan-vien', [AssistantController::class, 'handOff'])->name('assistant.handoff')->middleware('throttle:10,1');
     Route::post('/tro-ly/kenh', [AssistantController::class, 'channel'])->name('assistant.channel')->middleware('throttle:30,1');
     Route::get('/tim-kiem', [SearchController::class, 'search'])->name('search.frontend');
+    Route::get('/goi-y-tim-kiem', [SearchController::class, 'suggest'])->name('search.suggest')->middleware('throttle:60,1');
 
     // Route Product WishList
     Route::get('/san-pham-yeu-thich', [WishListController::class, 'index'])->name('product.wishlist')->middleware('doNotCacheResponse');

@@ -117,7 +117,7 @@ class UserEventLoggingTest extends TestCase
 
     public function test_tim_kiem_khong_ra_ket_qua_van_ghi_tu_khoa(): void
     {
-        $this->asVisitor()->get('/tim-kiem?keyword=yeezy')->assertOk();
+        $this->asVisitor()->get(route('product.page', ['keyword' => 'yeezy']))->assertRedirect();
 
         $search = Event::where('event_type', Event::SEARCH)->firstOrFail();
         $this->assertSame(['keyword' => 'yeezy', 'results' => 0], $search->meta);

@@ -60,10 +60,6 @@
 @endforeach
 <!-- Start Pagination Bar -->
 <div class="paginate d-flex justify-content-center align-items-center gap-3 url-pagination">
-    @if (isset($reqSort) || isset($keyword))
-        {{ $getAllProduct->appends(['sort' => $reqSort, 'keyword' => $keyword])->links('frontend.layouts.partials.pagination') }}
-    @else
-        {{ $getAllProduct->links('frontend.layouts.partials.pagination') }}
-    @endif
+    {{ $getAllProduct->links('frontend.layouts.partials.pagination') }}
 </div>
 <!-- End Pagination Bar -->
