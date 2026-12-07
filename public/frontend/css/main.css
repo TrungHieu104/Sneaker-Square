@@ -8881,58 +8881,6 @@ section.cart-order a.btn-checkout {
     }
 }
 
-#header .menu-cart #icon__search {
-    position: relative;
-}
-
-#header .menu-cart #icon__search #form_search {
-    position: absolute;
-    right: 0;
-    top: 65px;
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(30px);
-    transition: .5s ease-in-out;
-}
-
-#header .menu-cart #icon__search #form_search.activeSearch {
-    opacity: 1;
-    visibility: visible;
-    transform: translateY(0);
-    z-index: 9;
-    transition: .5s ease-in-out;
-}
-
-#header #form_search input.input_search {
-    height: 35px;
-    width: 200px;
-    border: 2px solid var(--color-orange);
-    outline: none;
-    padding: 0 35px 0 10px;
-    position: relative;
-    border-radius: 15px;
-    caret-color: var(--color-red);
-}
-
-#header #form_search button.sub_search {
-    height: 30px;
-    width: 30px;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    border: none;
-    position: absolute;
-    right: 3px;
-    top: 50%;
-    transform: translateY(-50%);
-    border-radius: 15px;
-    background-color: #ffffff;
-}
-
-#header #form_search input.input_search::placeholder {
-    font-size: 14px;
-}
-
 @media (max-width: 456px) {
     .footer {
         text-align: center;

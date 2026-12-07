@@ -112,6 +112,7 @@ Route::group(['middleware' => 'web'], function () {
     Route::post('/tro-ly/chuyen-nhan-vien', [AssistantController::class, 'handOff'])->name('assistant.handoff')->middleware('throttle:10,1');
     Route::post('/tro-ly/kenh', [AssistantController::class, 'channel'])->name('assistant.channel')->middleware('throttle:30,1');
     Route::get('/tim-kiem', [SearchController::class, 'search'])->name('search.frontend');
+    Route::get('/goi-y-tim-kiem', [SearchController::class, 'suggest'])->name('search.suggest')->middleware('throttle:60,1');
 
     // Route Product WishList
     Route::get('/san-pham-yeu-thich', [WishListController::class, 'index'])->name('product.wishlist')->middleware('doNotCacheResponse');

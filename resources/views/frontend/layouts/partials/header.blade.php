@@ -52,7 +52,7 @@
         <div id="icon__search" class="d-flex align-items-center">
             <i class='bx bx-search' title="Tìm kiếm"></i>
             <div id="form_search">
-                <form action="{{route('search.frontend')}}" method="GET" id="search-form-fe">
+                <form action="{{ route('product.page') }}" method="GET" id="search-form-fe">
                     <input type="text" class="input_search" name="keyword" placeholder="Nhập từ khóa...">
                     <button class="sub_search"><i class='bx bx-search'></i></button>
                 </form>
@@ -115,13 +115,9 @@
     </div>
     <div class="menu-cart d-flex gap-3">
         <div id="icon__search" class="d-flex align-items-center">
-            <i class="bx bx-search fs-4" id="form-search" title="Tìm kiếm"></i>
-            <div id="form_search">
-                <form action="{{route('search.frontend')}}" method="GET" id="search-form-fe">
-                    <input type="text" class="input_search" name="keyword" placeholder="Nhập từ khóa...">
-                    <button class="sub_search"><i class='bx bx-search fs-5'></i></button>
-                </form>
-            </div>
+            <button type="button" class="sq-open" data-search-open aria-haspopup="dialog" aria-controls="site-search" title="Tìm kiếm">
+                <i class="bx bx-search fs-4" aria-hidden="true"></i><span class="visually-hidden">Tìm kiếm</span>
+            </button>
         </div>
         <a href="{{route('product.wishlist')}}">
             <div id="icon__cart" class="d-flex align-items-center position-relative count-heart">
@@ -140,3 +136,24 @@
     </div>
 </div>
 <!-- End Header Area -->
+
+<div class="sq" id="site-search" data-endpoint="{{ route('search.suggest') }}" hidden>
+    <div class="sq-dim" data-search-close></div>
+    <div class="sq-panel" role="dialog" aria-modal="true" aria-label="Tìm kiếm sản phẩm">
+        <div class="sq-panel__inner">
+            <form class="sq-bar" action="{{ route('product.page') }}" method="GET" role="search">
+                <div class="sq-field">
+                    <i class="bx bx-search" aria-hidden="true"></i>
+                    <input type="search" name="keyword" autocomplete="off" enterkeyhint="search"
+                        placeholder="Tìm giày, thương hiệu, phụ kiện…" aria-label="Từ khoá tìm kiếm" aria-controls="sq-results">
+                    <div class="sq-field__end">
+                        <button type="button" class="sq-clear" data-search-clear aria-label="Xoá chữ đã gõ" hidden><i class="bx bx-x"></i></button>
+                        <kbd class="sq-key">Esc</kbd>
+                    </div>
+                </div>
+                <button type="button" class="sq-cancel" data-search-close>Huỷ</button>
+            </form>
+            <div class="sq-body" id="sq-results" aria-live="polite" data-search-results></div>
+        </div>
+    </div>
+</div>
