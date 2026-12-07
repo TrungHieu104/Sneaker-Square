@@ -2370,6 +2370,12 @@ div.menu-blog-button button {
     margin-bottom: 0;
 }
 
+/* mmenu/demo.css strips text-decoration from every element with !important,
+   so the struck-out list price needs the same weight to keep its line. */
+.l-through {
+    text-decoration: line-through !important;
+}
+
 .single-product .product-details .prd-bottom {
     position: relative;
 }
