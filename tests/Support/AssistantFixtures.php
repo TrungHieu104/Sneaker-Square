@@ -12,8 +12,8 @@ use App\Models\OrderModel;
 use App\Models\PageModel;
 use App\Models\UserModel;
 use App\Services\Assistant\ClaudeClient;
+use App\Services\Assistant\GuestChatId;
 use App\Services\ShopSettings;
-use App\Services\UserEventLog;
 use GuzzleHttp\Client as Guzzle;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -139,7 +139,7 @@ trait AssistantFixtures
      */
     private function asVisitor(): static
     {
-        return $this->withCookie(UserEventLog::COOKIE, self::VISITOR)->withCredentials();
+        return $this->withCookie(GuestChatId::COOKIE, self::VISITOR)->withCredentials();
     }
 
     private function orderFor(

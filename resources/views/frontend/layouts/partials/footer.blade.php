@@ -17,6 +17,9 @@
                     @foreach ($policies as $data)
                         <li class="mb-2"><a href="{{ route('policy.detail', $data->page_slug) }}">{{$data->page_name}}</a></li>
                     @endforeach
+                    <li class="mb-2">
+                        <a href="#data-consent" class="cs-foot-link" data-consent-open><i class="bx bx-cookie" aria-hidden="true"></i>Cài đặt thu thập thông tin</a>
+                    </li>
                 </ul>
             </div>
             <div class="col-lg-4 col-md-6 mb-3">

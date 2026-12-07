@@ -11,14 +11,17 @@ use App\Models\AssistantMessageModel as Message;
 use App\Models\AssistantUnansweredModel as Unanswered;
 use App\Models\OrderReturnModel;
 use App\Models\PageModel;
+use App\Models\UserEventModel;
 use App\Models\UserModel;
 use App\Services\Assistant\AssistantUnavailable;
 use App\Services\Assistant\ClaudeClient;
+use App\Services\Assistant\GuestChatId;
 use App\Services\Assistant\KnowledgeBase;
 use App\Services\Assistant\SupportAssistant;
 use App\Services\Assistant\TextMatch;
 use App\Services\ShoeSizeMemory;
 use App\Services\ShopSettings;
+use App\Services\UserEventLog;
 use GuzzleHttp\Client as Guzzle;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
@@ -317,6 +320,22 @@ class SupportAssistantTest extends TestCase
 
         $state = $this->asVisitor()->getJson(route('assistant.show'))->assertOk()->assertJsonPath('thinking', false);
         $this->assertSame('Có bạn nhé.', $this->lastBot($state)['body']);
+    }
+
+    public function test_khach_chua_dong_y_thu_thap_van_hoi_duoc_tro_ly(): void
+    {
+        Queue::fake();
+
+        $asked = $this->withCredentials()->ask('Shop mở cửa mấy giờ?')
+            ->assertOk()
+            ->assertCookieMissing(UserEventLog::COOKIE);
+        $chatId = $asked->getCookie(GuestChatId::COOKIE)->getValue();
+
+        $this->assertSame($chatId, Conversation::sole()->session_id);
+        $this->assertSame(0, UserEventModel::count());
+
+        $state = $this->withCookie(GuestChatId::COOKIE, $chatId)->withCredentials()->getJson(route('assistant.show'))->assertOk();
+        $this->assertSame(['Shop mở cửa mấy giờ?'], collect($state->json('messages'))->where('sender', 'customer')->pluck('body')->values()->all());
     }
 
     public function test_job_loi_van_de_lai_cau_tra_loi_de_widget_khong_cho_mai(): void
