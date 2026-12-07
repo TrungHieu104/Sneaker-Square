@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\UserModel;
+use App\Services\ShopSettings;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\AbstractProvider;
@@ -28,6 +29,69 @@ class SocialLoginTest extends TestCase
         $socialite->shouldReceive('stateless')->andReturnSelf();
         $socialite->shouldReceive('user')->andReturn($user);
         Socialite::shouldReceive('driver')->with($driver)->andReturn($socialite);
+    }
+
+    public function test_mac_dinh_trang_dang_nhap_hien_ca_nut_google_va_facebook(): void
+    {
+        $this->get(route('user.login'))
+            ->assertOk()
+            ->assertSee(route('login_google'), false)
+            ->assertSee(route('login_facebook'), false);
+    }
+
+    public function test_tat_google_thi_trang_dang_nhap_chi_con_nut_facebook(): void
+    {
+        app(ShopSettings::class)->setSocialLogin(['facebook' => true]);
+
+        $this->get(route('user.login'))
+            ->assertOk()
+            ->assertDontSee(route('login_google'), false)
+            ->assertDontSee('Đăng nhập bằng Google')
+            ->assertSee(route('login_facebook'), false);
+    }
+
+    public function test_tat_ca_hai_thi_trang_dang_nhap_khong_con_nut_mang_xa_hoi(): void
+    {
+        app(ShopSettings::class)->setSocialLogin([]);
+
+        $this->get(route('user.login'))
+            ->assertOk()
+            ->assertDontSee(route('login_google'), false)
+            ->assertDontSee(route('login_facebook'), false);
+    }
+
+    public function test_tat_facebook_thi_duong_dan_dang_nhap_facebook_bi_chan(): void
+    {
+        app(ShopSettings::class)->setSocialLogin(['google' => true]);
+        Socialite::shouldReceive('driver')->never();
+
+        $this->get(route('login_facebook'))
+            ->assertRedirect(route('user.login'))
+            ->assertSessionHas('message', 'Đăng nhập bằng Facebook đang tạm tắt, vui lòng đăng nhập bằng email và mật khẩu.');
+    }
+
+    public function test_tat_google_thi_khach_quay_ve_tu_google_khong_dang_nhap_duoc(): void
+    {
+        app(ShopSettings::class)->setSocialLogin(['facebook' => true]);
+        Socialite::shouldReceive('driver')->never();
+
+        $this->get('/auth/google/callback')
+            ->assertRedirect(route('user.login'))
+            ->assertSessionHas('message', 'Đăng nhập bằng Google đang tạm tắt, vui lòng đăng nhập bằng email và mật khẩu.');
+
+        $this->assertGuest();
+        $this->assertSame(0, UserModel::count());
+    }
+
+    public function test_bat_lai_google_thi_dang_nhap_google_hoat_dong_tro_lai(): void
+    {
+        app(ShopSettings::class)->setSocialLogin([]);
+        app(ShopSettings::class)->setSocialLogin(['google' => true, 'facebook' => true]);
+        $this->provider('google', 'g-456', 'batlai@example.test');
+
+        $this->get('/auth/google/callback')->assertRedirect(route('home.page'));
+
+        $this->assertAuthenticatedAs(UserModel::where('email', 'batlai@example.test')->firstOrFail());
     }
 
     public function test_lan_dau_dang_nhap_google_thi_tao_tai_khoan(): void

@@ -493,6 +493,7 @@ Route::group(['prefix' => 'admin', 'middleware' => 'admin.login'], function () u
     Route::put('/cau-hinh', [ShopSettingController::class, 'update'])->name('setting.update')->middleware($can['orders']);
     Route::put('/cau-hinh/chung', [ShopSettingController::class, 'updateGeneral'])->name('setting.update_general')->middleware($can['shopInfo']);
     Route::put('/cau-hinh/tro-ly', [ShopSettingController::class, 'updateAssistant'])->name('setting.update_assistant')->middleware($can['shopInfo']);
+    Route::put('/cau-hinh/dang-nhap', [ShopSettingController::class, 'updateSocialLogin'])->name('setting.update_social_login')->middleware($can['shopInfo']);
     Route::put('/cau-hinh/nhac-gio-hang', [ShopSettingController::class, 'updateCartReminder'])->name('setting.update_cart_reminder')->middleware($can['orders']);
     Route::put('/cau-hinh/phan-khuc', [ShopSettingController::class, 'updateSegmentOffers'])->name('setting.update_segments')->middleware($can['orders']);
 

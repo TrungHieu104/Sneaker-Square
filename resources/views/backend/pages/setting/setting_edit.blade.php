@@ -35,6 +35,11 @@
                     <i class="bx bx-bot me-1"></i> Trợ lý AI
                 </button>
             </li>
+            <li class="nav-item">
+                <button type="button" class="nav-link" data-bs-toggle="tab" data-bs-target="#tab-dang-nhap" role="tab">
+                    <i class="bx bx-log-in me-1"></i> Đăng nhập
+                </button>
+            </li>
         @endif
         @if ($quanLyDon)
             <li class="nav-item">
@@ -187,6 +192,39 @@
                                     @enderror
                                 </div>
                             </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        @endif
+
+        @if ($quanLyThongTin)
+            <div class="tab-pane fade" id="tab-dang-nhap" role="tabpanel">
+                <form action="{{ route('setting.update_social_login') }}" method="post">
+                    @csrf
+                    @method('PUT')
+                    <div class="card mb-4">
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-lg-6 mb-3 d-flex align-items-center">
+                                    <h5 class="fs-4 text-primary my-0">Đăng nhập bằng mạng xã hội</h5>
+                                </div>
+                                <div class="col-lg-6 mb-3 d-flex justify-content-end gap-3">
+                                    <button type="submit" class="btn btn-success px-5">Lưu</button>
+                                </div>
+                            </div>
+                            @foreach (['google' => 'Google', 'facebook' => 'Facebook'] as $nhaCungCap => $ten)
+                                <div class="form-check form-switch mb-3">
+                                    <input class="form-check-input" type="checkbox" role="switch" id="social-{{ $nhaCungCap }}" name="{{ $nhaCungCap }}" value="1"
+                                        @checked($socialLogin[$nhaCungCap])>
+                                    <label class="form-check-label" for="social-{{ $nhaCungCap }}">Cho phép đăng nhập bằng {{ $ten }}</label>
+                                </div>
+                                @if ($socialLogin[$nhaCungCap] && ! $socialLoginReady[$nhaCungCap])
+                                    <div class="alert alert-warning">
+                                        Chưa có {{ strtoupper($nhaCungCap) }}_CLIENT_ID hoặc {{ strtoupper($nhaCungCap) }}_CLIENT_SECRET trong file .env nên nút {{ $ten }} sẽ báo lỗi khi khách bấm.
+                                    </div>
+                                @endif
+                            @endforeach
                         </div>
                     </div>
                 </form>

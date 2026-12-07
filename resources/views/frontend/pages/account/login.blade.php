@@ -128,6 +128,7 @@
                             </a>
                         </p>
 
+                        @if ($socialLogin['google'])
                         <!-- Login with Google -->
                         <div class="mb-3">
                             <form action="{{route('login_google')}}">
@@ -142,7 +143,9 @@
                                 </button>
                             </form>
                         </div>
+                        @endif
 
+                        @if ($socialLogin['facebook'])
                         <!-- Login with Facebook -->
                         <div class="mb-3">
                             <form action="{{route('login_facebook')}}">
@@ -154,6 +157,7 @@
                                 </button>
                             </form>
                         </div>
+                        @endif
                     </div>
                 </div>
                 <!-- /Register -->

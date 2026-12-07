@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Frontend;
 use App\Actions\SignInWithProviderAction;
 use App\Exceptions\SocialSignInRefused;
 use App\Http\Controllers\Controller;
+use App\Services\ShopSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
@@ -33,14 +34,28 @@ class SocialLoginController extends Controller
         ],
     ];
 
+    public function __construct(private readonly ShopSettings $settings) {}
+
     public function redirect(string $provider): ProviderRedirect
     {
+        if (! $this->settings->socialLoginEnabled($provider)) {
+            return $this->switchedOff($provider);
+        }
+
         return $this->driver($provider)->redirect();
     }
 
+    /**
+     * Refused here as well as on the way out: a customer who left for the
+     * provider before the switch went off would otherwise still get in.
+     */
     public function callback(string $provider, SignInWithProviderAction $signIn): RedirectResponse
     {
         $config = self::PROVIDERS[$provider];
+
+        if (! $this->settings->socialLoginEnabled($provider)) {
+            return $this->switchedOff($provider);
+        }
 
         try {
             Auth::login($signIn->execute($config, $this->driver($provider)->user()));
@@ -53,6 +68,11 @@ class SocialLoginController extends Controller
 
             return $this->backToLogin('Không đăng nhập được bằng '.$config['label'].', vui lòng thử lại.');
         }
+    }
+
+    private function switchedOff(string $provider): RedirectResponse
+    {
+        return $this->backToLogin('Đăng nhập bằng '.self::PROVIDERS[$provider]['label'].' đang tạm tắt, vui lòng đăng nhập bằng email và mật khẩu.');
     }
 
     private function backToLogin(string $message): RedirectResponse
