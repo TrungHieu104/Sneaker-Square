@@ -25,7 +25,7 @@ class AccountRequest extends FormRequest
         return [
             'name' => ['required', 'min:3', 'max:50'],
             'username' => ['required', 'min:5', 'max:50', 'unique:users'],
-            'email' => 'required|email|ends_with:@gmail.com|unique:users',
+            'email' => 'required|email:filter|unique:users',
             'passwords' => 'required|min:8|max:30|regex:/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]+$/',
             'confirm-pass' => 'required|min:8|same:passwords',
         ];
@@ -44,7 +44,6 @@ class AccountRequest extends FormRequest
             'email.required' => 'Bạn chưa nhập email!',
             'email.unique' => 'Email đã được đăng ký!',
             'email.email' => 'Email nhập không đúng định dạng!',
-            'email.ends_with' => 'Email phải có đuôi là @gmail.com!',
             'passwords.required' => 'Vui lòng nhập mật khẩu!',
             'passwords.min' => 'Mật khẩu ít nhất 8 kí tự!',
             'passwords.max' => 'Mật khẩu tối đa 30 kí tự!',

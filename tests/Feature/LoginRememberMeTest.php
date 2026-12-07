@@ -25,7 +25,6 @@ class LoginRememberMeTest extends TestCase
 
     private function makeCustomer(): UserModel
     {
-        // LoginRequest only accepts gmail addresses.
         $user = $this->makeUser(email: 'khachhang@gmail.com');
         $user->password = Hash::make(self::PASSWORD);
         $user->save();

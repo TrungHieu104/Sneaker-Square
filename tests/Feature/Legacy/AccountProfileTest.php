@@ -210,6 +210,15 @@ class AccountProfileTest extends TestCase
         $this->assertNull($user->email_verified_at);
     }
 
+    public function test_doi_sang_email_khong_phai_gmail_duoc_chap_nhan(): void
+    {
+        $this->actingAs($this->customer)
+            ->post(route('user.change_email', $this->customer->user_id), ['email' => 'khach@yahoo.com'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('khach@yahoo.com', $this->customer->fresh()->email);
+    }
+
     public function test_doi_email_chi_ghi_vao_tai_khoan_dang_dang_nhap(): void
     {
         $this->actingAs($this->customer)
@@ -228,7 +237,7 @@ class AccountProfileTest extends TestCase
         return [
             'thiếu email' => ['', 'Bạn chưa nhập email'],
             'sai cú pháp' => ['khong-phai-email', 'Nhập email chưa đúng'],
-            'không phải gmail' => ['khach@yahoo.com', 'Bạn nhập email sai định dạng'],
+            'tên miền không có dấu chấm' => ['khach@abc', 'Nhập email chưa đúng'],
             'email của người khác' => [self::OTHER_EMAIL, 'Email này đã tồn tại'],
         ];
     }

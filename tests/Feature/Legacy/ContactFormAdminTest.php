@@ -211,10 +211,10 @@ class ContactFormAdminTest extends TestCase
 
     public function test_them_lien_he_tu_admin_sai_du_lieu_bao_loi_tieng_viet(): void
     {
-        $this->actingAs($this->staff())->post(route('contact-form.store'), ['email' => 'binh@yahoo.com'])
+        $this->actingAs($this->staff())->post(route('contact-form.store'), ['email' => 'khong-phai-email'])
             ->assertSessionHasErrors([
                 'name' => 'Bạn chưa nhập họ và tên',
-                'email' => 'Bạn nhập email sai định dạng',
+                'email' => 'Nhập email chưa đúng',
                 'title' => 'Vui lòng nhập tiêu đề',
                 'content' => 'Vui lòng nhập nội dung',
             ]);

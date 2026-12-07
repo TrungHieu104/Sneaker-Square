@@ -98,14 +98,22 @@ class SalesDeliveryInfoTest extends TestCase
         $this->assertSame([], $this->carrier->quoted);
     }
 
-    public function test_email_khong_phai_gmail_hoac_sai_dinh_dang_bi_tu_choi(): void
+    public function test_email_sai_dinh_dang_bi_tu_choi(): void
     {
-        $this->actingAs($this->customer)->post(route('diachi.store'), $this->payload(['info_email' => 'khach@yahoo.com']))
-            ->assertSessionHasErrors(['info_email' => 'Email sai định dạng']);
         $this->actingAs($this->customer)->post(route('diachi.store'), $this->payload(['info_email' => 'khong-phai-email@gmail.com@']))
+            ->assertSessionHasErrors(['info_email' => 'Nhập email chưa đúng']);
+        $this->actingAs($this->customer)->post(route('diachi.store'), $this->payload(['info_email' => 'khach@yahoo..com']))
             ->assertSessionHasErrors(['info_email' => 'Nhập email chưa đúng']);
 
         $this->assertSame(0, DeliveryInfoModel::count());
+    }
+
+    public function test_email_khong_phai_gmail_van_luu_duoc_dia_chi(): void
+    {
+        $this->actingAs($this->customer)->post(route('diachi.store'), $this->payload(['info_email' => 'khach@yahoo.com']))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('khach@yahoo.com', DeliveryInfoModel::where('user_id', $this->customer->user_id)->value('info_email'));
     }
 
     // ------------------------------------------------------------- update

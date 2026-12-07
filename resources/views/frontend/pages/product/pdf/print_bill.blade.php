@@ -734,8 +734,7 @@
 
                             <div class="BTN-row">
                                 <div class="BTN-label">
-                                    Email
-                                    <span class="BTN-en">(Gmail)</span>:
+                                    Email:
                                 </div>
                                 <div class="BTN-text BTN-payment-method">
                                     {{ Auth::guard('web')->user()->email }}

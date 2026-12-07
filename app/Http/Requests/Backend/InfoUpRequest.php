@@ -25,7 +25,7 @@ class InfoUpRequest extends FormRequest
     {
         return [
             'phone' => ['required', 'regex:/^(\+84|0)[0-9]{9,10}$/'],
-            'email' => 'required|email|ends_with:@gmail.com',
+            'email' => 'required|email:filter',
             'address' => ['required', 'min:3', 'max:100', Rule::unique('contact', 'contact_address')->ignore(request()->id, 'contact_id')],
         ];
     }
@@ -37,7 +37,6 @@ class InfoUpRequest extends FormRequest
             'phone.regex' => 'Số điện thoại không đúng định dạng!',
             'email.required' => 'Bạn chưa nhập email!',
             'email.email' => 'Email nhập không đúng định dạng!',
-            'email.ends_with' => 'Email phải có đuôi @gmail.com',
             'address.required' => 'Bạn chưa nhập địa chỉ',
             'address.min' => 'Địa chỉ quá ngắn!',
             'address.max' => 'Địa chỉ quá dài!',

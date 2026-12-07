@@ -109,7 +109,7 @@
             </div>
             <div class="col-lg-7 col-12 d-flex flex-wrap gap-2 justify-content-lg-end">
                 <button type="button" class="border grey-hover border-1 custom-btn text-dark"
-                    data-bs-toggle="modal" data-bs-target="#changeEmail">Thay đổi Gmail</button>
+                    data-bs-toggle="modal" data-bs-target="#changeEmail">Thay đổi email</button>
                 @if ($user->email_verified_at === null)
                     <button type="button" class="border grey-hover border-1 custom-btn text-dark"
                         data-bs-toggle="modal" data-bs-target="#verifiedEmail">Xác minh email</button>
@@ -128,7 +128,7 @@
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h1 class="modal-title fs-5" id="changeEmailLabel">Thay đổi Gmail</h1>
+                    <h1 class="modal-title fs-5" id="changeEmailLabel">Thay đổi email</h1>
                     <button type="button" class="btn-close" data-bs-dismiss="modal"
                         aria-label="Close"></button>
                 </div>

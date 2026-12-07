@@ -25,7 +25,7 @@ class DeliveryRequest extends FormRequest
         return [
             'info_name' => 'required|max:30',
             'info_phone' => ['required', 'regex:/^[0-9]+$/', 'min:10', 'max:11'],
-            'info_email' => 'required|email|ends_with:@gmail.com',
+            'info_email' => 'required|email:filter',
             'info_address' => 'required',
             'info_province' => 'required',
             'info_district' => 'required',
@@ -45,7 +45,6 @@ class DeliveryRequest extends FormRequest
             'info_phone.required' => 'Bạn chưa nhập số điện thoại',
             'info_phone.regex' => 'Số điện thoại chỉ gồm chữ số',
             'info_email.required' => 'Bạn chưa nhập email',
-            'info_email.ends_with' => 'Email sai định dạng',
             'info_email.email' => 'Nhập email chưa đúng',
             'info_address.required' => 'Bạn chưa nhập địa chỉ giao hàng',
             'info_province.required' => 'Vui lòng chọn Tỉnh, Thành phố',
