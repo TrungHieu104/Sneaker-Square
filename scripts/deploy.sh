@@ -23,13 +23,6 @@ main() {
 
     cd "$APP_DIR"
 
-    # composer install drops the cached config, and from then until
-    # config:cache the site reads .env directly.
-    sudo -u www-data test -r .env || {
-        echo "www-data cannot read $APP_DIR/.env (sudo chown ubuntu:www-data .env)." >&2
-        exit 1
-    }
-
     # public/uploads is group-writable for the media manager; without this,
     # git reads that chmod as a change and the reset below would undo it.
     git config core.fileMode false
@@ -38,6 +31,22 @@ main() {
     git fetch --quiet origin main
     git merge-base --is-ancestor "$sha" origin/main || {
         echo "Refusing to deploy $sha: it is not on origin/main." >&2
+        exit 1
+    }
+
+    # Deploy jobs for merges that land close together finish in any order, so
+    # only the tip of main may go live; the tip's own job deploys it.
+    local tip
+    tip="$(git rev-parse origin/main)"
+    [ "$(git rev-parse "$sha^{commit}")" = "$tip" ] || {
+        echo "Skipping $sha: main has moved on to $(git rev-parse --short "$tip")."
+        exit 0
+    }
+
+    # composer install drops the cached config, and from then until
+    # config:cache the site reads .env directly.
+    sudo -u www-data test -r .env || {
+        echo "www-data cannot read $APP_DIR/.env (sudo chown ubuntu:www-data .env)." >&2
         exit 1
     }
 
