@@ -9780,8 +9780,11 @@ section#brand-area {
 
 /* style proudct detail page */
 .product-page_detail .product-detail_thumb .product-detail_image img {
-    height: 500px;
     width: 100%;
+    aspect-ratio: 1 / 1;
+    max-height: 500px;
+    object-fit: contain;
+    background: #fff;
     cursor: pointer;
 }
 
