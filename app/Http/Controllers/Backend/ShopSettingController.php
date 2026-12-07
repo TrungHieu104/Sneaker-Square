@@ -9,6 +9,7 @@ use App\Http\Requests\Backend\CartReminderSettingRequest;
 use App\Http\Requests\Backend\SegmentOfferSettingRequest;
 use App\Http\Requests\Backend\ShopInfoRequest;
 use App\Http\Requests\Backend\ShopSettingRequest;
+use App\Http\Requests\Backend\SocialLoginSettingRequest;
 use App\Services\ShopSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -40,6 +41,11 @@ class ShopSettingController extends Controller
             'cartReminder' => $settings->cartReminder(),
             'cashbackEnabled' => $settings->segmentCashbackEnabled(),
             'segmentOffers' => collect(CustomerSegment::cases())->mapWithKeys(fn (CustomerSegment $segment) => [$segment->value => $settings->segmentOffer($segment)])->all(),
+            'socialLogin' => $settings->socialLogin(),
+            'socialLoginReady' => array_map(
+                fn (string $provider) => filled(config("services.$provider.client_id")) && filled(config("services.$provider.client_secret")),
+                array_combine(array_keys(ShopSettings::SOCIAL_LOGIN), array_keys(ShopSettings::SOCIAL_LOGIN)),
+            ),
         ]);
     }
 
@@ -69,6 +75,13 @@ class ShopSettingController extends Controller
         $settings->setAssistantIdleHours((int) $request->validated('idle_close_hours'));
 
         return $this->saved('#tab-tro-ly', 'Đã lưu cấu hình trợ lý AI.');
+    }
+
+    public function updateSocialLogin(SocialLoginSettingRequest $request, ShopSettings $settings): RedirectResponse
+    {
+        $settings->setSocialLogin($request->enabled());
+
+        return $this->saved('#tab-dang-nhap', 'Đã lưu cấu hình đăng nhập.');
     }
 
     public function updateSegmentOffers(SegmentOfferSettingRequest $request, ShopSettings $settings): RedirectResponse

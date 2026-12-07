@@ -12,6 +12,7 @@ use App\Mail\ResetPassword;
 use App\Models\CateNewsModel as CateNews;
 use App\Models\UserModel;
 use App\Services\PasswordResetLinks;
+use App\Services\ShopSettings;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cookie;
@@ -31,9 +32,9 @@ class AuthUserController extends Controller
         view()->share(compact('cateNews'));
     }
 
-    public function login()
+    public function login(ShopSettings $settings)
     {
-        return view('frontend.pages.account.login');
+        return view('frontend.pages.account.login', ['socialLogin' => $settings->socialLogin()]);
     }
 
     public function loginPost(LoginRequest $request)

@@ -194,6 +194,63 @@ class ShopSettingsPageTest extends TestCase
         $page->assertSee('Tính từ lần cuối khách thêm hoặc bỏ sản phẩm trong giỏ.');
     }
 
+    // ---------------------------------------------------- social login
+
+    public function test_trang_cau_hinh_hien_cong_tac_dang_nhap_mac_dinh_dang_bat(): void
+    {
+        $html = $this->actingAs($this->adminWith('Quản trị Thông tin'))->get(route('setting.edit'))
+            ->assertOk()
+            ->assertSee('data-bs-target="#tab-dang-nhap"', false)
+            ->assertSee('Cho phép đăng nhập bằng Google')
+            ->assertSee('Cho phép đăng nhập bằng Facebook')
+            ->getContent();
+
+        $this->assertMatchesRegularExpression('/name="google" value="1"\s+checked/', (string) $html);
+        $this->assertMatchesRegularExpression('/name="facebook" value="1"\s+checked/', (string) $html);
+    }
+
+    public function test_admin_tat_dang_nhap_google_thi_luu_va_quay_ve_tab_dang_nhap(): void
+    {
+        $this->actingAs($this->adminWith('Quản trị Thông tin'))
+            ->put(route('setting.update_social_login'), ['facebook' => '1'])
+            ->assertRedirect(route('setting.edit').'#tab-dang-nhap')
+            ->assertSessionHas('message', 'Đã lưu cấu hình đăng nhập.');
+
+        $this->assertSame(['google' => false, 'facebook' => true], app(ShopSettings::class)->socialLogin());
+    }
+
+    public function test_bat_dang_nhap_ma_thieu_khoa_trong_env_thi_canh_bao(): void
+    {
+        config(['services.google.client_id' => null, 'services.facebook.client_id' => 'id', 'services.facebook.client_secret' => 'secret']);
+
+        $this->actingAs($this->adminWith('Quản trị Thông tin'))->get(route('setting.edit'))
+            ->assertOk()
+            ->assertSee('Chưa có GOOGLE_CLIENT_ID hoặc GOOGLE_CLIENT_SECRET trong file .env')
+            ->assertDontSee('Chưa có FACEBOOK_CLIENT_ID');
+    }
+
+    public function test_gia_tri_cong_tac_khong_hop_le_bi_tu_choi(): void
+    {
+        $this->actingAs($this->adminWith('Quản trị Thông tin'))
+            ->put(route('setting.update_social_login'), ['google' => 'co'])
+            ->assertRedirect(route('setting.edit').'#tab-dang-nhap')
+            ->assertSessionHasErrors('google');
+
+        $this->assertSame(['google' => true, 'facebook' => true], app(ShopSettings::class)->socialLogin());
+    }
+
+    public function test_nguoi_chi_quan_ly_don_khong_doi_duoc_cau_hinh_dang_nhap(): void
+    {
+        $admin = $this->adminWith('Quản trị Đơn hàng');
+
+        $this->actingAs($admin)->get(route('setting.edit'))
+            ->assertOk()
+            ->assertDontSee('data-bs-target="#tab-dang-nhap"', false);
+
+        $this->actingAs($admin)->put(route('setting.update_social_login'), [])->assertForbidden();
+        $this->assertSame(['google' => true, 'facebook' => true], app(ShopSettings::class)->socialLogin());
+    }
+
     // ------------------------------------------------------ permissions
 
     public function test_nguoi_chi_quan_ly_thong_tin_chi_thay_tab_cua_minh(): void

@@ -258,6 +258,17 @@ class ShopSettings
     ];
 
     /**
+     * Keyed by the provider name the social login routes carry, which is also
+     * the checkbox name on the settings form.
+     *
+     * @var array<string, string>
+     */
+    public const SOCIAL_LOGIN = [
+        'google' => 'social_login.google',
+        'facebook' => 'social_login.facebook',
+    ];
+
+    /**
      * Days after the carrier reports a parcel delivered before the order is
      * treated as received, for the customer who never presses the button.
      */
@@ -333,6 +344,32 @@ class ShopSettings
     public function setAssistantIdleHours(int $hours): void
     {
         $this->put(self::ASSISTANT_IDLE_HOURS, (string) $hours);
+    }
+
+    /**
+     * On until an admin turns one off, since both buttons showed before the
+     * switch existed.
+     *
+     * @return array<string, bool> keyed as SOCIAL_LOGIN is
+     */
+    public function socialLogin(): array
+    {
+        return array_map(fn (string $key) => $this->get($key, '1') === '1', self::SOCIAL_LOGIN);
+    }
+
+    public function socialLoginEnabled(string $provider): bool
+    {
+        return $this->socialLogin()[$provider] ?? false;
+    }
+
+    /**
+     * @param  array<string, bool>  $enabled  keyed as SOCIAL_LOGIN is; a provider left out is turned off
+     */
+    public function setSocialLogin(array $enabled): void
+    {
+        foreach (self::SOCIAL_LOGIN as $provider => $key) {
+            $this->put($key, ($enabled[$provider] ?? false) ? '1' : '0');
+        }
     }
 
     /**
