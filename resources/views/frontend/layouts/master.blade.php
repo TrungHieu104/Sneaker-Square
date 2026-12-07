@@ -185,6 +185,7 @@
 
     @include('frontend.layouts.partials.assistant')
 
+    @include('frontend.layouts.partials.data_consent')
 </body>
 
 </html>

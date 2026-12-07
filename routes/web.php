@@ -38,6 +38,7 @@ use App\Http\Controllers\Frontend\CartReminderController;
 use App\Http\Controllers\Frontend\CheckoutController;
 use App\Http\Controllers\Frontend\CommentController;
 use App\Http\Controllers\Frontend\CustomerOrderController;
+use App\Http\Controllers\Frontend\DataConsentController;
 use App\Http\Controllers\Frontend\DeliveryInfoController;
 use App\Http\Controllers\Frontend\EventBeaconController;
 use App\Http\Controllers\Frontend\FootMeasureController;
@@ -178,6 +179,7 @@ Route::group(['middleware' => 'web'], function () {
     // Route Policy
     Route::get('/chinh-sach/tra-hang-hoan-tien', [HomeController::class, 'returnPolicy'])->name('policy.return');
     Route::get('/chinh-sach/{page_slug}', [HomeController::class, 'policyDetail'])->name('policy.detail');
+    Route::post('/dong-y-thu-thap', [DataConsentController::class, 'store'])->name('consent.store')->middleware('throttle:20,1');
     Route::get('/cau-hoi-thuong-gap', [HomeController::class, 'faq'])->name('faq.page');
 
     // Route Authorization

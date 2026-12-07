@@ -30,6 +30,8 @@ class UserEventLog
 
     private const BOT = '/bot|crawl|spider|slurp/i';
 
+    public function __construct(private readonly DataConsent $consent) {}
+
     /**
      * Read at the moment of use rather than held: a service built for one
      * request must not go on reporting that request's visitor for the next.
@@ -41,11 +43,21 @@ class UserEventLog
 
     /**
      * Gives the visitor an id, from their cookie or a new one, for the rest of
-     * the request to record under. Crawlers get none and so record nothing.
+     * the request to record under. Crawlers and visitors who have not agreed
+     * to tracking get none and so record nothing.
      */
     public function identify(): ?string
     {
         if (preg_match(self::BOT, (string) $this->request()->userAgent())) {
+            return null;
+        }
+
+        if (! $this->consent->allowsAnalytics($this->request())) {
+            // An id handed out before the notice existed was never agreed to.
+            if ($this->request()->cookies->has(self::COOKIE)) {
+                Cookie::queue(Cookie::forget(self::COOKIE));
+            }
+
             return null;
         }
 

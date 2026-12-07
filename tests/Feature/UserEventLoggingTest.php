@@ -12,6 +12,7 @@ use App\Services\UserEventLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
+use Tests\Support\ConsentsToTracking;
 use Tests\Support\ShopFixtures;
 use Tests\TestCase;
 
@@ -21,6 +22,7 @@ use Tests\TestCase;
  */
 class UserEventLoggingTest extends TestCase
 {
+    use ConsentsToTracking;
     use RefreshDatabase;
     use ShopFixtures;
 
@@ -47,7 +49,7 @@ class UserEventLoggingTest extends TestCase
 
     private function asVisitor(): static
     {
-        return $this->withCookie(UserEventLog::COOKIE, self::VISITOR);
+        return $this->withTrackingConsent()->withCookie(UserEventLog::COOKIE, self::VISITOR);
     }
 
     /**
@@ -60,11 +62,11 @@ class UserEventLoggingTest extends TestCase
 
     // -------------------------------------------------------- the visitor
 
-    public function test_khach_moi_duoc_cap_ma_va_trang_san_pham_ghi_ca_luot_xem(): void
+    public function test_khach_moi_da_dong_y_duoc_cap_ma_va_trang_san_pham_ghi_ca_luot_xem(): void
     {
         $product = $this->makeProduct(slug: 'giay-xem');
 
-        $response = $this->get('/san-pham/giay-xem')->assertOk();
+        $response = $this->withTrackingConsent()->get('/san-pham/giay-xem')->assertOk();
 
         $visitor = $response->getCookie(UserEventLog::COOKIE)?->getValue();
         $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{40}$/', (string) $visitor);

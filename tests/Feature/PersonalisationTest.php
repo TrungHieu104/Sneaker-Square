@@ -11,6 +11,7 @@ use App\Models\UserModel;
 use App\Services\UserEventLog;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\ConsentsToTracking;
 use Tests\Support\ShopFixtures;
 use Tests\TestCase;
 
@@ -20,6 +21,7 @@ use Tests\TestCase;
  */
 class PersonalisationTest extends TestCase
 {
+    use ConsentsToTracking;
     use RefreshDatabase;
     use ShopFixtures;
 
@@ -43,7 +45,7 @@ class PersonalisationTest extends TestCase
 
     private function asVisitor(string $visitor = self::VISITOR): static
     {
-        return $this->withCookie(UserEventLog::COOKIE, $visitor);
+        return $this->withTrackingConsent()->withCookie(UserEventLog::COOKIE, $visitor);
     }
 
     /**

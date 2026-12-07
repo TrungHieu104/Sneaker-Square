@@ -6,7 +6,6 @@ use App\Models\AssistantConversationModel as Conversation;
 use App\Models\AssistantMessageModel as Message;
 use App\Models\AssistantUnansweredModel as Unanswered;
 use App\Models\UserModel;
-use App\Services\UserEventLog;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -14,12 +13,12 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The chat of whoever is asking: by account when logged in, by the
- * visitor cookie otherwise. The id never comes from the browser, so nobody
+ * guest chat cookie otherwise. The id never comes from the browser, so nobody
  * can open another person's chat by changing a number.
  */
 class ConversationFinder
 {
-    public function __construct(private readonly UserEventLog $visitors) {}
+    public function __construct(private readonly GuestChatId $guests) {}
 
     // How far along with staff a chat is, for merging two open ones.
     private const STAFF_RANK = [Conversation::BOT => 0, Conversation::ANSWERED => 1, Conversation::WAITING_STAFF => 2];
@@ -59,12 +58,12 @@ class ConversationFinder
     /**
      * The open chat a new question goes into; a closed one is never reopened.
      *
-     * @return Conversation|null null for a crawler, which has no visitor id
+     * @return Conversation|null null for a crawler, which gets no guest chat id
      */
     public function currentOrStart(): ?Conversation
     {
-        $visitor = $this->visitors->visitorId();
         $user = Auth::guard('web')->user();
+        $visitor = $user instanceof UserModel ? $this->guests->current() : $this->guests->issue();
 
         if ($visitor === null && ! $user instanceof UserModel) {
             return null;
@@ -94,7 +93,7 @@ class ConversationFinder
      */
     public function claimFor(UserModel $user): void
     {
-        $visitor = $this->visitors->visitorId();
+        $visitor = $this->guests->current();
 
         if ($visitor === null) {
             return;
@@ -123,7 +122,7 @@ class ConversationFinder
             return Conversation::where('user_id', $user->user_id);
         }
 
-        $visitor = $this->visitors->visitorId();
+        $visitor = $this->guests->current();
 
         return $visitor === null ? null : Conversation::where('session_id', $visitor)->whereNull('user_id');
     }

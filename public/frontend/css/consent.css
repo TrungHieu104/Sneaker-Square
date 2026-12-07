@@ -1,0 +1,56 @@
+/* The data collection notice: a card above the page on wide screens, a sheet from the bottom on phones. */
+.cs, .cs * { box-sizing: border-box; }
+.cs[hidden], .cs [hidden] { display: none !important; }
+.cs {
+    position: fixed; left: 50%; bottom: 24px; z-index: 1050; width: min(640px, calc(100vw - 32px)); transform: translateX(-50%);
+    max-height: calc(100vh - 48px); overflow: auto; padding: 22px 24px 20px;
+    font-family: var(--font-text); color: #2f2d2c; background: #fff; border: 1px solid #e9edf1; border-radius: 16px;
+    box-shadow: 0 18px 48px rgba(20, 24, 31, .18);
+}
+.cs form { margin: 0; }
+.cs h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 17px; font-weight: 700; line-height: 1.35; color: #2f2d2c; }
+.cs h2 i { font-size: 22px; color: var(--color-orange); }
+.cs p { margin: 0; font-size: 14px; line-height: 1.55; color: #55606b; }
+/* mmenu/demo.css strips every underline with !important. */
+.cs p a { color: #d9620a; font-weight: 600; text-decoration: underline !important; }
+
+.cs-actions { display: flex; align-items: center; gap: 10px; margin-top: 16px; }
+.cs-btn { flex: 1; height: 44px; padding: 0 16px; border-radius: 12px; font-size: 14px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.cs-btn--solid { border: 1.5px solid var(--color-orange); background: var(--color-orange); color: #fff; }
+.cs-btn--solid:hover { background: #e96f0c; border-color: #e96f0c; }
+.cs-btn--line { border: 1.5px solid #2f2d2c; background: #fff; color: #2f2d2c; }
+.cs-btn--line:hover { background: #f6f8fa; }
+.cs-link { flex: none; padding: 0 4px; border: 0; background: none; font-size: 14px; font-weight: 600; color: #55606b; text-decoration: underline !important; cursor: pointer; }
+.cs-btn:focus-visible, .cs-link:focus-visible, .cs-switch:focus-visible, .cs p a:focus-visible { outline: 3px solid rgba(253, 126, 20, .45); outline-offset: 2px; }
+
+.cs-prefs { margin-top: 16px; border-top: 1px solid #e9edf1; }
+.cs-row { display: flex; gap: 16px; align-items: flex-start; margin: 0; padding: 14px 0; border-bottom: 1px solid #e9edf1; font-weight: 400; }
+.cs-row > div { flex: 1; }
+.cs-row b { display: block; margin-bottom: 3px; font-size: 14px; }
+.cs-row span { display: block; font-size: 13px; line-height: 1.5; color: #6b7682; }
+.cs-always { flex: none; margin-top: 4px; font-size: 12px; font-weight: 700; color: #1e8e3e !important; }
+label.cs-row { cursor: pointer; }
+.cs-switch {
+    flex: none; position: relative; width: 44px; height: 26px; margin: 2px 0 0; border-radius: 999px; background: #d5dbe1;
+    -webkit-appearance: none; appearance: none; cursor: pointer; transition: background .15s;
+}
+.cs-switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, .2); transition: left .15s;
+}
+.cs-switch:checked { background: var(--color-orange); }
+.cs-switch:checked::after { left: 21px; }
+@media (prefers-reduced-motion: reduce) { .cs-switch, .cs-switch::after { transition: none; } }
+
+.cs-foot-link { display: inline-flex; align-items: center; gap: 6px; }
+.cs-foot-link i { font-size: 16px; }
+
+@media (max-width: 767.98px) {
+    .cs {
+        left: 0; right: 0; bottom: 0; width: auto; max-height: 85vh; transform: none; border-radius: 18px 18px 0 0;
+        padding: 18px 16px calc(16px + env(safe-area-inset-bottom));
+    }
+    .cs-actions { flex-wrap: wrap; }
+    .cs-btn { flex: 1 1 100%; }
+    .cs-link { flex: 1 1 100%; height: 36px; }
+}
