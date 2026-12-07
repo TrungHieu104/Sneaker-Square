@@ -82,7 +82,9 @@ the tests, Pint, Larastan and gitleaks to pass, then SSHes into the server and p
 maintenance mode, checks out that commit, runs `composer install`, `ckfinder:download`,
 `npm ci && npm run build`, `migrate --force` and the caches, restarts the queue worker and
 Reverb, and brings the site back up, even when a step fails. A commit that is not on
-`origin/main` is refused before the site goes down. A typical deploy keeps the site on its
+`origin/main` is refused before the site goes down. A commit that is on `main` but no longer its
+tip is skipped: when several pull requests are merged close together, their deploy jobs finish in
+any order, and only the newest commit may go live. A typical deploy keeps the site on its
 maintenance page (503) for about 15 seconds.
 
 The job reads three repository secrets (Settings › Secrets and variables › Actions):
@@ -97,7 +99,8 @@ The server needs `.env` readable by `www-data` (`sudo chown ubuntu:www-data .env
 `composer install` drops the cached config, and until `config:cache` runs again the site reads
 `.env` directly. The script stops before touching anything if that is not the case.
 
-To deploy by hand, run the same script from a checkout of the commit:
+To deploy by hand, run the same script from a checkout of the tip of `main` (any other commit is
+refused or skipped, so going back to an earlier release means reverting on `main`):
 
 ```bash
 ssh ubuntu@<server> bash -s -- "$(git rev-parse HEAD)" < scripts/deploy.sh
