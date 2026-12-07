@@ -36,41 +36,22 @@ function RefreshFilters(type) {
 }
 
 function filterproducts(queryStringObject) {
-    let searchParams = new URLSearchParams(window.location.search);
-    if (searchParams.has('q')) {
-        let parameterQuery = searchParams.get('q');
-        var queryString = "?q=" + parameterQuery;
-    } else {
-        var queryString = "";
-    }
+    // Keep the keyword and price range already in the address; only the sort
+    // changes, and the listing starts again from its first page.
+    var params = new URLSearchParams(window.location.search);
+    params.delete('page');
+    params.delete('sort');
     for (var key in queryStringObject) {
-        if (queryString == '') {
-            queryString += "?" + key + "=";
-        } else {
-            queryString += "&" + key + "=";
-        }
-        var queryValue = "";
-        for (var i in queryStringObject[key]) {
-            if (queryValue == '') {
-                queryValue += queryStringObject[key][i];
-            } else {
-                queryValue += "~" + queryStringObject[key][i];
-            }
-        }
-        queryString += queryValue;
+        params.set(key, queryStringObject[key].join('~'));
     }
+    var query = params.toString();
+    var newurl = window.location.pathname + (query ? '?' + query : '');
     if (history.pushState) {
-        var newurl = window.location.protocol + "//" + window.location.host + window.location.pathname + queryString;
-        newurl = newurl.replace("&undefined=undefined", "");
         window.history.pushState({ path: newurl }, '', newurl);
     }
-    if (newurl.indexOf("?") >= 0) {
-        newurl = newurl + "&json=";
-    } else {
-        newurl = newurl + "?json=";
-    }
+    keepSortInFilterLinks(params.get('sort'));
     $.ajax({
-        url: newurl,
+        url: newurl + (query ? '&' : '?') + 'json=',
         type: 'get',
         dataType: 'json',
         success: function (response) {
@@ -78,4 +59,19 @@ function filterproducts(queryStringObject) {
         },
         error: function () { }
     });
+}
+
+// The filter column's links carry the sort, so a re-sort done in place must
+// reach them too.
+function keepSortInFilterLinks(sort) {
+    document.querySelectorAll('[data-filter-link]').forEach(function (link) {
+        var url = new URL(link.href);
+        if (sort) {
+            url.searchParams.set('sort', sort);
+        } else {
+            url.searchParams.delete('sort');
+        }
+        link.href = url.toString();
+    });
+    $('[data-filter-sort]').val(sort || '');
 }

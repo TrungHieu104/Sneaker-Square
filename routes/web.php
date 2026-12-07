@@ -93,8 +93,8 @@ Route::group(['middleware' => 'web'], function () {
     // Route Product
     Route::get('/san-pham', [ProductController::class, 'index'])->name('product.page');
     Route::get('/danh-muc/{cate_slug}', [ProductController::class, 'index'])->name('product.by.cate');
-    Route::get('/san-pham-hot', [ProductController::class, 'index'])->name('product.hot');
-    Route::get('/san-pham-sale', [ProductController::class, 'index'])->name('product.sale');
+    Route::permanentRedirect('/san-pham-hot', '/san-pham?hot=1')->name('product.hot');
+    Route::permanentRedirect('/san-pham-sale', '/san-pham?giam-gia=1')->name('product.sale');
     Route::get('/san-pham/{pro_slug}', [ProductController::class, 'detail'])->name('product.detail');
 
     // The suggestion is one person's own, so none of it may come from the shared cache.
