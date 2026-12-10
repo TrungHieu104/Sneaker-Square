@@ -34,4 +34,18 @@ test.describe('Sneaker Square E2E Flows', () => {
     await page.goto('/admin/login');
     await expect(page.locator('form')).toBeVisible();
   });
+
+  test('Khách chưa đăng nhập bấm tim thì tim không bật', async ({ page }) => {
+    await page.goto('/san-pham');
+    await page.locator('a[href*="/san-pham/"]').first().click();
+    const heart = page.locator('#favorite');
+    await expect(heart).not.toBeChecked();
+
+    const refused = page.waitForResponse((response) => response.url().endsWith('/them-san-pham-yeu-thich'));
+    await page.locator('label[for="favorite"]').click();
+    expect((await (await refused).json()).icon).toBe('error');
+
+    await expect(heart).not.toBeChecked();
+    await expect(page.locator('body')).toContainText('Vui lòng đăng nhập');
+  });
 });

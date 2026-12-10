@@ -12,7 +12,13 @@ $(document).ready(function () {
     $('.add-wishlist-btn').change(function (e) {
         e.preventDefault();
 
-        var product_id = $(this).closest('.product-data').find('.product-id').val();
+        var box = $(this);
+        // The heart has already flipped; a refused or failed request flips it
+        // back so it never shows a like that was not saved.
+        var undo = function () {
+            box.prop('checked', !box.prop('checked'));
+        };
+        var product_id = box.closest('.product-data').find('.product-id').val();
 
         $.ajax({
             method: "POST",
@@ -21,6 +27,10 @@ $(document).ready(function () {
                 "product-id": product_id
             },
             success: function (response) {
+                if (response.icon !== 'success') {
+                    undo();
+                }
+
                 new Noty({
                     text: response.status,
                     layout: 'topRight',
@@ -35,7 +45,8 @@ $(document).ready(function () {
                 }).show();
 
                 loadCount();
-            }
+            },
+            error: undo
         });
 
     });
