@@ -48,4 +48,22 @@ test.describe('Sneaker Square E2E Flows', () => {
     await expect(heart).not.toBeChecked();
     await expect(page.locator('body')).toContainText('Vui lòng đăng nhập');
   });
+
+  test('Số yêu thích chưa tải xong thì không hiện chấm đỏ rỗng', async ({ page }) => {
+    let answer;
+    const held = new Promise((resolve) => { answer = resolve; });
+    await page.route('**/yeu-thich-total', async (route) => {
+      await held;
+      await route.fulfill({ json: { count: 2 } });
+    });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.goto('/do-co-chan');
+
+    const badge = page.locator('.menu-navbar .count-heart #quality');
+    await expect(badge).toBeHidden();
+
+    answer();
+    await expect(badge).toHaveText('2');
+    await expect(badge).toBeVisible();
+  });
 });

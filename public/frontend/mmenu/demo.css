@@ -210,6 +210,11 @@
     background-color: red;
 }
 
+/* A badge with no number yet would show as a bare red dot. */
+.menu-navbar .menu-cart #icon__cart span:empty {
+    display: none;
+}
+
 .menu-navbar .menu-cart #icon__search i,
 .menu-navbar .menu-cart #icon__cart i {
     color: var(--color-secondary);
