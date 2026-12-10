@@ -33,3 +33,4 @@ auth.json
 docs/*
 !docs/technical/
 /.playwright-cli/
+/public/sitemap.xml
