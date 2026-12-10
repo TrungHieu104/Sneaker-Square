@@ -1,4 +1,5 @@
 User-agent: *
-Allow: /
-Disallow:
-Sitemap: https://localhost/sitemap.xml
+# Filter, sort, search and paging links only reshuffle pages the sitemap lists.
+Disallow: /*?
+
+Sitemap: https://shop.fulltechapp.com/sitemap.xml
