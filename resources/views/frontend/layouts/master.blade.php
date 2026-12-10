@@ -117,7 +117,7 @@
 	<script src="{{asset('frontend/js/nouislider.min.js')}}"></script>
 	<script src="{{ asset_v('frontend/js/track.js') }}"></script>
 	<script src="{{ asset_v('frontend/js/assistant.js') }}" defer></script>
-	<script src="{{asset('frontend/ajax/wishlist.js')}}"></script>
+	<script src="{{ asset_v('frontend/ajax/wishlist.js') }}"></script>
 	<script src="{{ asset_v('frontend/ajax/delivery.js') }}"></script>
 	<script src="{{ asset_v('frontend/ajax/filter_product.js') }}"></script>
 	<script src="{{asset('frontend/js/jquery.magnific-popup.min.js')}}"></script>
