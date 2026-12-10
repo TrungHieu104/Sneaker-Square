@@ -13,7 +13,7 @@ class Kernel extends ConsoleKernel
      */
     protected function schedule(Schedule $schedule): void
     {
-        $schedule->command('app:generate-sitemap')->daily();
+        $schedule->command('app:generate-sitemap')->withoutOverlapping()->daily();
         $schedule->command('orders:auto-complete')->withoutOverlapping()->hourly();
         // Every minute because the payment window is counted in minutes: an
         // hourly run would hold an abandoned order's stock for up to an hour
