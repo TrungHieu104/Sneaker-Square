@@ -31,6 +31,7 @@ class SitemapCommandTest extends TestCase
         Http::preventStrayRequests();
         config(['app.url' => self::SITE]);
         url()->forceRootUrl(self::SITE);
+        url()->forceScheme('https');
 
         $this->publicDir = storage_path('framework/testing/sitemap-'.uniqid());
         File::ensureDirectoryExists($this->publicDir);
