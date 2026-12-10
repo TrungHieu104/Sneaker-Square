@@ -17,12 +17,16 @@ use Spatie\Sitemap\Tags\Url;
  * Lists what the storefront shows, read from the database. Never crawl the
  * site for it: the product filters link to endless combinations of
  * themselves, so a crawl never finishes and holds every PHP worker meanwhile.
+ *
+ * Written under storage/, not public/: the scheduler runs as the PHP-FPM
+ * user, who cannot write to the deployed checkout. SitemapController serves
+ * it at /sitemap.xml.
  */
 class GenerateSitemap extends Command
 {
     protected $signature = 'app:generate-sitemap';
 
-    protected $description = 'Ghi public/sitemap.xml từ các trang đang hiển thị trên cửa hàng';
+    protected $description = 'Ghi sitemap.xml từ các trang đang hiển thị trên cửa hàng';
 
     private const VISIBLE = 1;
 
@@ -32,6 +36,11 @@ class GenerateSitemap extends Command
     ];
 
     private Sitemap $sitemap;
+
+    public static function path(): string
+    {
+        return storage_path('app/sitemap.xml');
+    }
 
     public function handle(): int
     {
@@ -61,7 +70,7 @@ class GenerateSitemap extends Command
         PageModel::policies()->visible()->orderBy('page_id')
             ->pluck('page_slug')->each(fn (string $slug) => $this->add(route('policy.detail', $slug)));
 
-        $this->sitemap->writeToFile(public_path('sitemap.xml'));
+        $this->sitemap->writeToFile(self::path());
         $this->info('Đã ghi '.count($this->sitemap->getTags()).' đường dẫn vào sitemap.xml.');
 
         return self::SUCCESS;

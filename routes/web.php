@@ -50,6 +50,7 @@ use App\Http\Controllers\Frontend\RecommendationController;
 use App\Http\Controllers\Frontend\SearchController;
 use App\Http\Controllers\Frontend\ShippingController;
 use App\Http\Controllers\Frontend\ShippingWebhookController;
+use App\Http\Controllers\Frontend\SitemapController;
 use App\Http\Controllers\Frontend\SizeChartController;
 use App\Http\Controllers\Frontend\SocialLoginController;
 use App\Http\Controllers\Frontend\UserController;
@@ -87,6 +88,7 @@ Route::post('/webhook/ghn/{token}', [ShippingWebhookController::class, 'ghn'])->
 Route::group(['middleware' => 'web'], function () {
 
     Route::get('/', [HomeController::class, 'index'])->name('home.page');
+    Route::get('/sitemap.xml', [SitemapController::class, 'show'])->name('sitemap')->middleware('doNotCacheResponse');
     Route::get('/ve-chung-toi', [HomeController::class, 'about'])->name('about.page');
     Route::get('/lien-he', [HomeController::class, 'contact'])->name('contact.page')->middleware('doNotCacheResponse');
     Route::post('/lien-he-form', [HomeController::class, 'store'])->name('contact-form.sto');

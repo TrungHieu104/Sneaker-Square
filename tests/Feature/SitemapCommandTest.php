@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Console\Commands\GenerateSitemap;
 use App\Enums\PageType;
 use App\Models\CateNewsModel;
 use App\Models\NewsModel;
@@ -23,7 +24,7 @@ class SitemapCommandTest extends TestCase
 
     private const SITE = 'https://shop.example.test';
 
-    private string $publicDir;
+    private string $sandbox;
 
     protected function setUp(): void
     {
@@ -33,15 +34,18 @@ class SitemapCommandTest extends TestCase
         url()->forceRootUrl(self::SITE);
         url()->forceScheme('https');
 
-        $this->publicDir = storage_path('framework/testing/sitemap-'.uniqid());
-        File::ensureDirectoryExists($this->publicDir);
-        $this->app->usePublicPath($this->publicDir);
+        // Both roots point into a scratch folder, so nothing real is written.
+        $this->sandbox = storage_path('framework/testing/sitemap-'.uniqid());
+        File::ensureDirectoryExists($this->sandbox.'/storage/app');
+        File::ensureDirectoryExists($this->sandbox.'/public');
+        $this->app->useStoragePath($this->sandbox.'/storage');
+        $this->app->usePublicPath($this->sandbox.'/public');
         $this->seedLookupTables();
     }
 
     protected function tearDown(): void
     {
-        File::deleteDirectory($this->publicDir);
+        File::deleteDirectory($this->sandbox);
         parent::tearDown();
     }
 
@@ -102,12 +106,38 @@ class SitemapCommandTest extends TestCase
         $this->assertTrue($sitemap->withoutOverlapping);
     }
 
+    public function test_sitemap_ghi_vao_storage_va_khong_dung_vao_thu_muc_public(): void
+    {
+        $this->artisan('app:generate-sitemap')->assertSuccessful();
+
+        $this->assertSame($this->sandbox.'/storage/app/sitemap.xml', GenerateSitemap::path());
+        $this->assertFileExists(GenerateSitemap::path());
+        $this->assertSame([], File::files(public_path()));
+    }
+
+    public function test_duong_dan_sitemap_xml_tra_ve_file_vua_tao(): void
+    {
+        $this->content();
+        $this->artisan('app:generate-sitemap')->assertSuccessful();
+
+        $response = $this->get('/sitemap.xml')->assertOk();
+
+        $this->assertStringStartsWith('application/xml', (string) $response->headers->get('Content-Type'));
+        $this->assertSame(file_get_contents(GenerateSitemap::path()), $response->getFile()->getContent());
+        $this->assertStringContainsString(self::SITE.'/san-pham/dang-ban', $response->getFile()->getContent());
+    }
+
+    public function test_chua_tao_sitemap_thi_duong_dan_tra_404(): void
+    {
+        $this->get('/sitemap.xml')->assertNotFound();
+    }
+
     /**
      * @return list<string>
      */
     private function urls(): array
     {
-        $xml = simplexml_load_file(public_path('sitemap.xml'));
+        $xml = simplexml_load_file(GenerateSitemap::path());
         $this->assertNotFalse($xml);
 
         $urls = [];
