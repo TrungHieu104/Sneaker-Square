@@ -99,12 +99,8 @@ $(document).ready(function () {
             method: "POST",
             url: "/yeu-thich-total",
             success: function (response) {
-                if(response && response.count > 0) {
-                    $('.count-heart').find('#quality').show();
-                    $('.count-heart').find('#quality').text(response.count);
-                }else {
-                    $('.count-heart').find('#quality').hide();
-                }
+                // An empty badge is hidden by the stylesheet.
+                $('.count-heart').find('#quality').text(response && response.count > 0 ? response.count : '');
             }
         });
     }
