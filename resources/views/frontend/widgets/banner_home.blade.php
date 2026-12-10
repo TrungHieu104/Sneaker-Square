@@ -24,5 +24,5 @@
 </section>
 
 @push('script-access')
-    <script src="{{asset('frontend/js/slider_home.js')}}"></script>
+    <script src="{{ asset_v('frontend/js/slider_home.js') }}"></script>
 @endpush

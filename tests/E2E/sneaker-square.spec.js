@@ -66,4 +66,28 @@ test.describe('Sneaker Square E2E Flows', () => {
     await expect(badge).toHaveText('2');
     await expect(badge).toBeVisible();
   });
+
+  test('Trang chủ chỉ có một slide thì không báo lỗi JavaScript', async ({ page }) => {
+    // Sets the banner to exactly one slide once it is parsed and before the
+    // slider script runs, whatever the local data holds.
+    await page.addInitScript(() => {
+      const observer = new MutationObserver(() => {
+        const box = document.querySelector('.owl-slideshow');
+        if (!box || !document.querySelector('script[src*="slider_home.js"]')) {
+          return;
+        }
+        observer.disconnect();
+        box.innerHTML = '<div><div class="item"><h2>Slide duy nhất</h2></div></div>';
+      });
+      observer.observe(document, { childList: true, subtree: true });
+    });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+
+    await page.goto('/');
+    await page.waitForLoadState('load');
+
+    expect(errors).toEqual([]);
+    await expect(page.locator('.owl-slideshow .item')).toHaveCount(1);
+  });
 });

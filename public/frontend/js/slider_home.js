@@ -1,8 +1,12 @@
+// Owl cannot loop a single slide: it throws while cloning and stops the
+// rest of this file, the arrow buttons included.
+const slideCount = $('.owl-slideshow .item').length;
+
 $('.owl-slideshow').owlCarousel({
     items: 1,
     rewind: true,
     autoplay: true,
-    loop: true,
+    loop: slideCount > 1,
     lazyLoad: false,
     mouseDrag: false,
     touchDrag: false,
