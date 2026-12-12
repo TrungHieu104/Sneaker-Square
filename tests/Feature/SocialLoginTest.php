@@ -21,9 +21,12 @@ class SocialLoginTest extends TestCase
     use RefreshDatabase;
     use ShopFixtures;
 
-    private function provider(string $driver, string $id, ?string $email, string $name = 'Trần Văn B'): void
+    /**
+     * @param  array<string, mixed>  $raw
+     */
+    private function provider(string $driver, string $id, ?string $email, string $name = 'Trần Văn B', array $raw = []): void
     {
-        $user = (new SocialUser)->map(['id' => $id, 'name' => $name, 'email' => $email, 'avatar' => 'https://example.test/a.png']);
+        $user = (new SocialUser)->setRaw($raw)->map(['id' => $id, 'name' => $name, 'email' => $email, 'avatar' => 'https://example.test/a.png']);
 
         $socialite = Mockery::mock(AbstractProvider::class);
         $socialite->shouldReceive('stateless')->andReturnSelf();
@@ -103,6 +106,59 @@ class SocialLoginTest extends TestCase
         $user = UserModel::where('email', 'moi@example.test')->firstOrFail();
         $this->assertSame('g-123', $user->google_id);
         $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_google_xac_nhan_email_thi_tai_khoan_moi_da_xac_minh_email(): void
+    {
+        $this->provider('google', 'g-123', 'moi@example.test', raw: ['email_verified' => true]);
+
+        $this->get('/auth/google/callback')->assertRedirect(route('home.page'));
+
+        $this->assertNotNull(UserModel::where('email', 'moi@example.test')->firstOrFail()->email_verified_at);
+    }
+
+    public function test_google_khong_xac_nhan_email_thi_tai_khoan_moi_chua_xac_minh(): void
+    {
+        $this->provider('google', 'g-123', 'moi@example.test', raw: ['email_verified' => false]);
+
+        $this->get('/auth/google/callback')->assertRedirect(route('home.page'));
+
+        $this->assertNull(UserModel::where('email', 'moi@example.test')->firstOrFail()->email_verified_at);
+    }
+
+    public function test_facebook_khong_gui_co_xac_minh_thi_tai_khoan_moi_chua_xac_minh(): void
+    {
+        $this->provider('facebook', 'f-123', 'moi@example.test');
+
+        $this->get('/auth/facebook/callback')->assertRedirect(route('home.page'));
+
+        $this->assertNull(UserModel::where('email', 'moi@example.test')->firstOrFail()->email_verified_at);
+    }
+
+    public function test_tai_khoan_google_cu_chua_xac_minh_dang_nhap_lai_thi_duoc_xac_minh(): void
+    {
+        $existing = $this->makeUser(email: 'cu@example.test');
+        $existing->google_id = 'g-9';
+        $existing->email_verified_at = null;
+        $existing->save();
+        $this->provider('google', 'g-9', 'cu@example.test', raw: ['email_verified' => true]);
+
+        $this->get('/auth/google/callback')->assertRedirect(route('home.page'));
+
+        $this->assertNotNull($existing->fresh()->email_verified_at);
+    }
+
+    public function test_da_doi_sang_email_khac_thi_dang_nhap_google_khong_xac_minh_email_moi(): void
+    {
+        $existing = $this->makeUser(email: 'moi-doi@example.test');
+        $existing->google_id = 'g-9';
+        $existing->email_verified_at = null;
+        $existing->save();
+        $this->provider('google', 'g-9', 'cu@example.test', raw: ['email_verified' => true]);
+
+        $this->get('/auth/google/callback')->assertRedirect(route('home.page'));
+
+        $this->assertNull($existing->fresh()->email_verified_at);
     }
 
     public function test_lan_sau_dang_nhap_facebook_thi_vao_dung_tai_khoan_cu(): void

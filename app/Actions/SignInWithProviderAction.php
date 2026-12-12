@@ -6,7 +6,7 @@ use App\Exceptions\SocialSignInRefused;
 use App\Models\UserModel;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
-use Laravel\Socialite\Contracts\User as ProviderUser;
+use Laravel\Socialite\Two\User as ProviderUser;
 
 /**
  * Finds or makes the account behind a Google or Facebook profile.
@@ -32,6 +32,7 @@ class SignInWithProviderAction
         if ($user) {
             // Only the name is refreshed; an avatar the customer set themselves stays.
             $user->name = $profile->getName();
+            $this->trustVerifiedEmail($user, $profile);
             $user->save();
 
             return $user;
@@ -45,7 +46,7 @@ class SignInWithProviderAction
             throw new SocialSignInRefused('Email này đã gắn với một tài khoản '.$provider['label'].' khác. Vui lòng đăng nhập bằng đúng tài khoản đó, hoặc dùng "Quên mật khẩu" để đặt mật khẩu cho email này.');
         }
 
-        return UserModel::create([
+        $user = new UserModel([
             'name' => $profile->getName(),
             'email' => $email,
             $column => $profile->getId(),
@@ -54,5 +55,23 @@ class SignInWithProviderAction
             // form until the customer sets one themselves.
             'password' => Hash::make(Str::random(40)),
         ]);
+        $this->trustVerifiedEmail($user, $profile);
+        $user->save();
+
+        return $user;
+    }
+
+    /**
+     * Google vouches for the address it returns through email_verified;
+     * Facebook sends no such flag, so its accounts still confirm by mail. An
+     * address the customer has since switched to stays unconfirmed.
+     */
+    private function trustVerifiedEmail(UserModel $user, ProviderUser $profile): void
+    {
+        if ($user->email_verified_at === null
+            && $user->email === $profile->getEmail()
+            && ($profile->getRaw()['email_verified'] ?? false) === true) {
+            $user->email_verified_at = now();
+        }
     }
 }
