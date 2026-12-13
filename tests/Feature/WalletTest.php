@@ -396,6 +396,73 @@ class WalletTest extends TestCase
         $this->assertSame(WalletWithdrawalModel::PAID, $yeuCau->fresh()->status);
     }
 
+    // TC-C03-3
+    public function test_rut_duoi_muc_toi_thieu_hoac_so_tai_khoan_co_chu_thi_bao_loi_va_khong_tao_yeu_cau(): void
+    {
+        $this->fund(1_000_000);
+
+        $this->actingAs($this->customer)
+            ->post(route('wallet.withdraw'), [
+                'amount' => WalletWithdrawalModel::MIN_AMOUNT - 1,
+                'bank_name' => 'Vietcombank',
+                'bank_account' => '01234abc',
+                'account_holder' => 'NGUYEN VAN A',
+            ])
+            ->assertRedirect()
+            ->assertSessionHasErrors([
+                'amount' => 'Rút tối thiểu '.WalletWithdrawalModel::MIN_AMOUNT.' đ.',
+                'bank_account' => 'Số tài khoản chỉ gồm chữ số.',
+            ]);
+
+        $this->assertSame(0, WalletWithdrawalModel::count());
+        $this->assertSame(1_000_000, $this->wallet()->balance);
+    }
+
+    // TC-C04-3
+    public function test_tu_choi_khong_ghi_ly_do_thi_bao_loi_va_yeu_cau_giu_nguyen(): void
+    {
+        $this->fund(1_000_000);
+        $yeuCau = app(WalletWithdrawals::class)->request($this->customer, [
+            'amount' => 300_000,
+            'bank_name' => 'Vietcombank',
+            'bank_account' => '0123456789',
+            'account_holder' => 'NGUYEN VAN A',
+        ]);
+
+        $this->actingAs($this->makeWalletAdmin())
+            ->post(route('wallet_admin.withdrawal_reject', $yeuCau->withdrawal_id), ['reason' => ''])
+            ->assertRedirect()
+            ->assertSessionHasErrors(['reason' => 'Vui lòng nhập lý do từ chối.']);
+
+        $this->assertSame(WalletWithdrawalModel::REQUESTED, $yeuCau->fresh()->status);
+        $this->assertSame(700_000, $this->wallet()->balance);
+    }
+
+    // TC-C04-4
+    public function test_quan_tri_khong_co_quyen_don_hang_khong_vao_duoc_vi_khach_hang(): void
+    {
+        $this->fund(1_000_000);
+        $yeuCau = app(WalletWithdrawals::class)->request($this->customer, [
+            'amount' => 300_000,
+            'bank_name' => 'Vietcombank',
+            'bank_account' => '0123456789',
+            'account_holder' => 'NGUYEN VAN A',
+        ]);
+        $nhanVien = $this->makeUser(email: 'baiviet@example.test', username: 'bientap', role: 1);
+        $nhanVien->givePermissionTo(Permission::findOrCreate('Quản trị Bài viết', 'web'));
+
+        $this->actingAs($nhanVien)->get(route('wallet_admin.index'))->assertForbidden();
+        $this->actingAs($nhanVien)
+            ->post(route('wallet_admin.withdrawal_paid', $yeuCau->withdrawal_id), ['note' => 'FT2609'])
+            ->assertForbidden();
+        $this->actingAs($nhanVien)
+            ->post(route('wallet_admin.withdrawal_reject', $yeuCau->withdrawal_id), ['reason' => 'Thử quyền'])
+            ->assertForbidden();
+
+        $this->assertSame(WalletWithdrawalModel::REQUESTED, $yeuCau->fresh()->status);
+        $this->assertSame(700_000, $this->wallet()->balance);
+    }
+
     // ------------------------------------------------------------- sổ ví
 
     public function test_so_du_luon_khop_voi_so_giao_dich(): void

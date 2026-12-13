@@ -10,6 +10,7 @@ use App\Models\UserModel;
 use App\Services\LiveSocket;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Spatie\Permission\Models\Permission;
 use Tests\Support\ReverbFixtures;
 use Tests\Support\ShopFixtures;
 use Tests\TestCase;
@@ -130,5 +131,32 @@ class AdminNoticesLiveTest extends TestCase
             ->assertSee('"key":"'.self::KEY.'"', false)
             ->assertSee('"'.AdminNoticesChanged::CHANNEL.'"', false)
             ->assertDontSee(self::SECRET);
+    }
+
+    // TC-B24-4
+    public function test_nhan_vien_khong_co_quyen_don_hang_khong_thay_dong_don_moi_tren_chuong(): void
+    {
+        $this->makeOrder();
+        $quanLyDon = $this->makeUser(email: 'donhang@example.test', username: 'quanlydon', role: 1);
+        $quanLyDon->givePermissionTo(Permission::findOrCreate('Quản trị Đơn hàng', 'web'));
+
+        $this->actingAs($this->admin)->get(route('support'))->assertOk()
+            ->assertDontSee('id="newOrderCount"', false);
+        $this->actingAs($quanLyDon)->get(route('support'))->assertOk()
+            ->assertSee('id="newOrderCount"', false);
+    }
+
+    // TC-B24-5: the bell hides its badge while the timestamp it was marked read at
+    // is still the newest, so that timestamp must hold still until a new order lands.
+    public function test_khong_co_don_moi_thi_moc_thoi_gian_chuong_dung_yen_co_don_moi_thi_tang(): void
+    {
+        $this->makeOrder();
+        $daDoc = $this->actingAs($this->admin)->getJson(route('admin.notifications'))->json('timestampOrder');
+
+        $this->travel(10)->minutes();
+        $this->getJson(route('admin.notifications'))->assertJsonPath('timestampOrder', $daDoc);
+
+        $this->makeOrder();
+        $this->assertGreaterThan($daDoc, $this->getJson(route('admin.notifications'))->json('timestampOrder'));
     }
 }

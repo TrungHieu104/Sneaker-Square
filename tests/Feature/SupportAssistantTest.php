@@ -160,6 +160,19 @@ class SupportAssistantTest extends TestCase
         $this->assertSame('Đo cỡ chân của tôi', $reply['actions'][0]['label']);
     }
 
+    // TC-D03-5
+    public function test_hoi_size_ngoai_trang_san_pham_khong_neu_ten_mau_thi_tra_cau_co_dinh_va_nut_do_chan(): void
+    {
+        $this->fakeClaude();
+
+        $reply = $this->lastBot($this->asVisitor()->ask('Mình nên lấy size nào?')->assertOk());
+
+        $this->assertStringContainsString('Bạn mở trang mẫu giày đang quan tâm rồi hỏi lại', $reply['body']);
+        $this->assertSame('Đo cỡ chân của tôi', $reply['actions'][0]['label']);
+        $this->assertSame(route('foot.measure'), $reply['actions'][0]['value']);
+        $this->assertSame(0, $this->chatCalls());
+    }
+
     // ---------------------------------------------------- shop knowledge
 
     public function test_cau_hoi_chinh_sach_gui_trang_chinh_sach_dang_hien_va_quy_dinh_hien_hanh_cho_claude(): void
@@ -363,6 +376,20 @@ class SupportAssistantTest extends TestCase
         $this->assertSame(Message::CUSTOMER, collect($after->json('messages'))->last()['sender']);
         $this->assertStringContainsString('email kha…@example.test', (string) Message::where('sender', Message::SYSTEM)->value('body'));
         $this->assertSame(0, $this->chatCalls());
+    }
+
+    // TC-D05-6
+    public function test_khach_chua_dang_nhap_chuyen_nhan_vien_thi_duoc_dan_giu_trang_khong_nhac_email(): void
+    {
+        $this->fakeClaude();
+
+        $this->asVisitor()->postJson(route('assistant.handoff'))
+            ->assertOk()
+            ->assertJsonPath('status', Conversation::WAITING_STAFF);
+
+        $notice = (string) Message::where('sender', Message::SYSTEM)->value('body');
+        $this->assertStringContainsString('giữ trang này mở hoặc để lại số điện thoại', $notice);
+        $this->assertStringNotContainsString('email', $notice);
     }
 
     public function test_go_gap_nhan_vien_cung_chuyen_nhu_bam_nut(): void
