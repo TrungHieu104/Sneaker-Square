@@ -1,0 +1,62 @@
+name: Báo lỗi
+description: Ghi một lỗi tìm thấy khi kiểm thử hoặc khi dùng thật.
+title: "[Lỗi] "
+labels: ["bug", "trạng thái: mới"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Mỗi issue một lỗi. Không dán mật khẩu, token hay dữ liệu cá nhân của khách vào đây.
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Mức độ
+      description: "Critical: mất tiền, lộ dữ liệu, sập luồng chính. Major: sai nghiệp vụ, có cách né. Minor: hiển thị, câu chữ."
+      options:
+        - Critical
+        - Major
+        - Minor
+    validations:
+      required: true
+  - type: input
+    id: module
+    attributes:
+      label: Phân hệ
+      placeholder: "vd. Giỏ hàng, Ví SPay, Trang quản trị"
+    validations:
+      required: true
+  - type: input
+    id: test_case
+    attributes:
+      label: Mã ca kiểm thử
+      description: Để trống nếu lỗi không thuộc ca nào trong kế hoạch.
+      placeholder: "vd. TC-B09-2"
+  - type: input
+    id: environment
+    attributes:
+      label: Môi trường và phiên bản
+      placeholder: "vd. production, commit 72d161a, Chrome 1xx"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Các bước tái hiện
+      placeholder: |
+        1. Đăng nhập tài khoản khách
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Kết quả mong đợi
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Kết quả thực tế
+      description: Kèm ảnh chụp hoặc đoạn log nếu có.
+    validations:
+      required: true
