@@ -60,7 +60,8 @@ return [
             'engine' => null,
             // Pinned so that TIMESTAMP columns read back as they were written,
             // whatever the server's default becomes: the wallet ledger signs them.
-            'timezone' => env('DB_TIMEZONE'),
+            // Blank means unset: MySQL rejects `SET time_zone=''`.
+            'timezone' => env('DB_TIMEZONE') ?: null,
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 PDO::MYSQL_ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],
