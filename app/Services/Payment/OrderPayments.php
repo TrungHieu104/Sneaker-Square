@@ -33,6 +33,11 @@ class OrderPayments
     public const GATEWAYS = ['redirect', 'payUrl'];
 
     /**
+     * The note on the status log of an order nobody paid for in time.
+     */
+    public const LAPSED_NOTE = 'Quá hạn thanh toán';
+
+    /**
      * Every method a customer may switch an unpaid order to.
      */
     public const METHODS = [
@@ -182,6 +187,12 @@ class OrderPayments
                 throw new PaymentNotAllowed('Đơn hàng này không còn đổi được phương thức thanh toán.');
             }
 
+            // Read under the lock, so of two identical requests only the first
+            // goes on to confirm the order.
+            if ($fresh->order_payment === $method && ! in_array($method, self::GATEWAYS, true)) {
+                throw new PaymentNotAllowed('Đơn hàng này đang dùng phương thức thanh toán đó rồi.');
+            }
+
             $wasGateway = in_array($fresh->order_payment, self::GATEWAYS, true);
             $fresh->order_payment = $method;
             $this->closePendingAttempts($fresh);
@@ -232,7 +243,7 @@ class OrderPayments
                     $order,
                     false,
                     OrderStatusLogModel::ACTOR_SYSTEM,
-                    'Quá hạn thanh toán',
+                    self::LAPSED_NOTE,
                 );
 
                 if ($cancelled) {

@@ -35,7 +35,7 @@
         </div>
         <div class="prd-bottom d-flex justify-content-center">
             <a href="{{ $url }}" class="btn btn-order mb-3 px-3 text-white">
-                Mua ngay
+                {{ ($soldOut ?? false) ? 'Hết hàng' : 'Mua ngay' }}
             </a>
         </div>
     </div>

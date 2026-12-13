@@ -78,7 +78,7 @@ final class ProductListingFilters
         $number = fn (string $key): ?int => max(0, (int) $request->input($key)) ?: null;
         $text = function (string $key) use ($request): ?string {
             $value = $request->input($key);
-            $value = is_string($value) ? trim(strip_tags($value)) : '';
+            $value = is_string($value) && mb_check_encoding($value, 'UTF-8') ? trim(strip_tags($value)) : '';
 
             return $value === '' ? null : $value;
         };
@@ -88,8 +88,11 @@ final class ProductListingFilters
         $categories[] = $request->route('cate_slug');
         $categories = array_values(array_unique(array_filter($categories, fn ($slug) => is_string($slug) && $slug !== '')));
 
+        $keyword = $request->input(self::KEYWORD);
+        $keyword = is_string($keyword) && mb_check_encoding($keyword, 'UTF-8') ? SearchKeyword::clean($keyword) : '';
+
         return new self(
-            $text(self::KEYWORD),
+            $keyword === '' ? null : $keyword,
             $number(self::MIN_PRICE),
             $number(self::MAX_PRICE),
             $text(self::SORT),

@@ -7,6 +7,7 @@ use App\Http\Controllers\Frontend\Concerns\SharesStorefrontLayout;
 use App\Models\CampaignRecipientModel;
 use App\Models\CouponModel;
 use App\Services\CartPricingService;
+use App\Services\UserEventLog;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,9 +26,17 @@ class CampaignLinkController extends Controller
     // A transparent 1×1 GIF.
     private const PIXEL = 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
 
+    public function __construct(private readonly UserEventLog $events) {}
+
     public function visit(string $token, Request $request, CartPricingService $pricing): RedirectResponse
     {
         $recipient = $this->recipient($token);
+
+        // Link scanners in mail systems open every link: that is not the customer.
+        if ($this->events->isAutomated()) {
+            return redirect()->route('product.page');
+        }
+
         $recipient->clicked_at ??= now();
         $recipient->opened_at ??= $recipient->clicked_at;
         $recipient->save();
@@ -67,7 +76,9 @@ class CampaignLinkController extends Controller
      */
     public function opened(string $token): Response
     {
-        CampaignRecipientModel::where('token', $token)->whereNull('opened_at')->update(['opened_at' => now()]);
+        if (! $this->events->isAutomated()) {
+            CampaignRecipientModel::where('token', $token)->whereNull('opened_at')->update(['opened_at' => now()]);
+        }
 
         return response(base64_decode(self::PIXEL), 200, [
             'Content-Type' => 'image/gif',

@@ -14,6 +14,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Gives every customer in a segment their own coupon and queues the email.
@@ -74,6 +75,7 @@ class SendCampaignAction
     {
         $query = UserModel::query()
             ->whereNotNull('email')
+            ->where('user_status', 1)
             ->whereIn(self::USER_ID, DB::table('customer_segments')->where('segment', $segment->value)->select(self::USER_ID))
             ->whereNotIn(self::USER_ID, DB::table('campaign_opt_outs')->select(self::USER_ID))
             ->whereNotIn(self::USER_ID, DB::table('cart_reminder_opt_outs')->select(self::USER_ID))
@@ -91,7 +93,8 @@ class SendCampaignAction
 
     /**
      * @param  array{percent: int, min_order: int, max_discount: ?int, days: int}  $terms
-     * @return bool false when another send reached this customer first
+     * @return bool false when another send reached this customer first, or the
+     *              mail could not be handed over, which leaves nothing behind
      */
     private function deliver(CampaignModel $campaign, CustomerSegment $segment, UserModel $customer, array $terms): bool
     {
@@ -122,8 +125,17 @@ class SendCampaignAction
             return false;
         }
 
-        if (! SampleData::ownsEmail($customer->email)) {
+        if (SampleData::ownsEmail($customer->email)) {
+            return true;
+        }
+
+        try {
             Mail::to($customer->email)->queue(new CampaignMail($recipient));
+        } catch (Throwable $e) {
+            report($e);
+            $recipient->withdraw();
+
+            return false;
         }
 
         return true;

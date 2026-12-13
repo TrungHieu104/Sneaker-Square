@@ -59,6 +59,14 @@ class CartLines
     }
 
     /**
+     * @param  array<int, array{quantity: int}>  $lines
+     */
+    public function pairs(array $lines): int
+    {
+        return array_sum(array_map(fn (array $line) => (int) $line['quantity'], $lines));
+    }
+
+    /**
      * @param  array<int, array{quantity: int, price: int}>  $sellable
      */
     public function value(array $sellable): int

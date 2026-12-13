@@ -8,6 +8,11 @@ return new class extends Migration
 {
     public function up(): void
     {
+        Schema::create('event_daily_runs', function (Blueprint $table) {
+            $table->date('day')->primary();
+            $table->dateTime('built_at');
+        });
+
         Schema::create('event_daily_totals', function (Blueprint $table) {
             $table->id();
             $table->date('day');
@@ -61,5 +66,6 @@ return new class extends Migration
         Schema::dropIfExists('search_daily');
         Schema::dropIfExists('event_daily_variants');
         Schema::dropIfExists('event_daily_totals');
+        Schema::dropIfExists('event_daily_runs');
     }
 };

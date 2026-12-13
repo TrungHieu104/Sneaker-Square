@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\OneUseCoupons;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -20,6 +21,16 @@ class CampaignRecipientModel extends Model
         'opened_at' => 'datetime',
         'clicked_at' => 'datetime',
     ];
+
+    /**
+     * The email never went out: this customer is not counted as reached, and
+     * stays free to receive the next campaign.
+     */
+    public function withdraw(): void
+    {
+        self::whereKey($this->getKey())->delete();
+        app(OneUseCoupons::class)->discard($this->coupon_id);
+    }
 
     /** @return BelongsTo<CampaignModel, $this> */
     public function campaign(): BelongsTo

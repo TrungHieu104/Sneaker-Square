@@ -6,12 +6,12 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * The only two things checkout still accepts from the browser.
+ * What checkout still accepts from the browser.
  *
- * Everything else the form used to post — the order code, the shipping fee,
- * the discount, the total — is worked out on the server now, so there is
- * nothing left here to tamper with. The payment method still has to come from
- * the customer, and it has to be one we recognise.
+ * Every amount on the order is worked out on the server, so nothing here sets a
+ * price. The payment method has to come from the customer, and it has to be one
+ * we recognise. The token and the expected figures only ever protect the customer
+ * who sends them, from a double click and from a price they did not see.
  */
 class CheckoutRequest extends FormRequest
 {
@@ -28,6 +28,9 @@ class CheckoutRequest extends FormRequest
         return [
             'payment' => ['required', 'string', 'in:cod,redirect,payUrl,wallet'],
             'note_customer' => ['nullable', 'string', 'max:1000'],
+            'checkout_token' => ['nullable', 'string', 'alpha_num', 'max:64'],
+            'expected_goods' => ['nullable', 'integer', 'min:0'],
+            'expected_shipping' => ['nullable', 'integer', 'min:0'],
         ];
     }
 

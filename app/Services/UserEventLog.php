@@ -28,7 +28,13 @@ class UserEventLog
 
     private const URL_LENGTH = 2048;
 
-    private const BOT = '/bot|crawl|spider|slurp/i';
+    private const RETURNING = 'events.returning';
+
+    // A click this long after the block was shown still came from it.
+    private const OFFER_DAYS = 7;
+
+    // Search crawlers, link previews, and tools. "cubot" is a phone brand.
+    private const AUTOMATED = '/(?<!cu)bot|crawl|spider|slurp|facebookexternalhit|externalagent|headlesschrome|lighthouse|curl|wget|python-requests|preview|^whatsapp/i';
 
     public function __construct(private readonly DataConsent $consent) {}
 
@@ -43,12 +49,12 @@ class UserEventLog
 
     /**
      * Gives the visitor an id, from their cookie or a new one, for the rest of
-     * the request to record under. Crawlers and visitors who have not agreed
+     * the request to record under. Machines and visitors who have not agreed
      * to tracking get none and so record nothing.
      */
     public function identify(): ?string
     {
-        if (preg_match(self::BOT, (string) $this->request()->userAgent())) {
+        if ($this->isAutomated()) {
             return null;
         }
 
@@ -74,6 +80,17 @@ class UserEventLog
     }
 
     /**
+     * No person behind this request: a HEAD only asks about a page, and a
+     * browser always says what it is.
+     */
+    public function isAutomated(): bool
+    {
+        $agent = (string) $this->request()->userAgent();
+
+        return $this->request()->isMethod('HEAD') || $agent === '' || preg_match(self::AUTOMATED, $agent) === 1;
+    }
+
+    /**
      * @param  array{pro_id?: int|string|null, size_id?: int|string|null, color_id?: int|string|null, order_id?: int|null, meta?: array<string, mixed>}  $fields
      */
     public function record(string $type, array $fields = []): void
@@ -90,6 +107,57 @@ class UserEventLog
             'device' => $this->device(),
             'ip' => $this->request()->ip(),
         ]);
+    }
+
+    /**
+     * For what one shopper repeats without it meaning more: reaching for a
+     * sold-out size five times is one person wanting it, not five.
+     *
+     * @param  array{pro_id: int|string, size_id?: int|string|null, color_id?: int|string|null, meta?: array<string, mixed>}  $fields
+     */
+    public function recordOncePerDay(string $type, array $fields): void
+    {
+        $seen = UserEventModel::where('session_id', $this->visitorId())
+            ->where('event_type', $type)
+            ->where('pro_id', $fields['pro_id'])
+            ->where('size_id', $fields['size_id'] ?? null)
+            ->where('color_id', $fields['color_id'] ?? null)
+            ->where('created_at', '>=', now()->startOfDay())
+            ->exists();
+
+        if (! $seen) {
+            $this->record($type, $fields);
+        }
+    }
+
+    /**
+     * The redirect about to be sent lands on a page the shopper is already on,
+     * so it is not a new look at that page.
+     */
+    public function markReturning(): void
+    {
+        session()->flash(self::RETURNING, true);
+    }
+
+    public function isReturning(): bool
+    {
+        return session()->has(self::RETURNING);
+    }
+
+    /**
+     * Whether this shopper was shown the product in that recommendation block.
+     */
+    public function wasOffered(int $productId, string $source): bool
+    {
+        $userId = Auth::id();
+
+        return UserEventModel::query()
+            ->mine($this->visitorId(), $userId === null ? null : (int) $userId)
+            ->where('event_type', UserEventModel::RECOMMEND)
+            ->where('created_at', '>=', now()->subDays(self::OFFER_DAYS))
+            ->get(['meta'])
+            ->contains(fn (UserEventModel $shown) => ($shown->meta['source'] ?? null) === $source
+                && in_array($productId, $shown->meta['pro_ids'] ?? [], true));
     }
 
     /**
@@ -148,6 +216,15 @@ class UserEventLog
             ->update(['user_id' => $user->user_id]);
     }
 
+    /**
+     * The next person on this browser starts as a new visitor, so nothing they
+     * do is added to the history of the one who just left.
+     */
+    public function forgetVisitor(): void
+    {
+        Cookie::queue(Cookie::forget(self::COOKIE));
+    }
+
     public function visitorId(): ?string
     {
         $id = $this->request()->attributes->get(self::COOKIE);
@@ -163,7 +240,9 @@ class UserEventLog
         // A form post or a beacon happened on the page that sent it, so that
         // page is the event's url rather than the endpoint it posted to.
         $isPage = $this->request()->isMethod('GET');
-        $referer = $this->request()->headers->get('referer');
+        // A forged header may hold what the three-byte column refuses outright:
+        // bytes that are not UTF-8, or characters of four bytes.
+        $referer = preg_replace('/[\x{10000}-\x{10FFFF}]/u', '', mb_scrub((string) $this->request()->headers->get('referer'), 'UTF-8')) ?: null;
 
         try {
             UserEventModel::create($fields + [

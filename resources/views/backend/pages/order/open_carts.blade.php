@@ -22,7 +22,7 @@
             .'<br>• Đã nhận đủ '.($config['second_enabled'] ? 2 : 1).' email nhắc tự động mà chưa mua'
             .'<br>• Có mở ít nhất một email nhắc'
             .'<br>• Giỏ từ '.$tien($config['offer_min_value']).' trở lên'
-            .'<br>• Chưa nhận mã nhắc giỏ trong '.$config['offer_cooldown_days'].' ngày gần nhất';
+            .'<br>• Chưa nhận mã nhắc giỏ hay mã chiến dịch trong '.$config['offer_cooldown_days'].' ngày gần nhất';
     @endphp
 
     <h4 class="fw-bold py-3 mb-3"><span class="text-muted fw-light">Quản trị /</span> Giỏ hàng đang treo</h4>

@@ -60,8 +60,8 @@ class OrderPaymentController extends Controller
 
         // Cash on delivery and the wallet settle the order here and now, which
         // is when checkout would have sent the confirmation for them.
-        $this->mailer->sendConfirmation($order->fresh());
         $this->events->recordPurchase($order);
+        $this->mailer->sendConfirmation($order->fresh());
 
         Session::flash('iconMessage', 'success');
 

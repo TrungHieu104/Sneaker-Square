@@ -37,6 +37,7 @@
                         'product' => $product,
                         'reasons' => [],
                         'url' => route('product.detail', [$product->pro_slug, 'tu' => 'da-xem']),
+                        'soldOut' => $product->getQuantities->where('quantity', '>', 0)->isEmpty(),
                     ])
                 @endforeach
             </div>

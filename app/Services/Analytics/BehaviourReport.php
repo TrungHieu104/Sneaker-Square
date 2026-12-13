@@ -172,7 +172,9 @@ class BehaviourReport
                 self::VIEWS => (int) $row->views,
                 'carts' => (int) $row->carts,
                 'purchases' => (int) $row->purchases,
-                'conversion' => (float) $this->rate((int) $row->purchases, (int) $row->views),
+                // Capped: one order of several sizes is several purchases, set
+                // against one look at the page.
+                'conversion' => min(100.0, (float) $this->rate((int) $row->purchases, (int) $row->views)),
             ])
             ->sortBy([['conversion', 'asc'], [self::VIEWS, 'desc']])
             ->take(self::LIMIT)
@@ -184,7 +186,7 @@ class BehaviourReport
      * the shelf: a pair people keep reaching for while it is out of stock is
      * the strongest reason to reorder.
      *
-     * @return Collection<int, object{pro_name: string, size: ?string, color: ?string, selects: int, carts: int, hits: int, sold: int, stock: ?int, advice: string}>
+     * @return Collection<int, object{pro_name: string, hidden: bool, size: ?string, color: ?string, selects: int, carts: int, hits: int, sold: int, stock: ?int, advice: string}>
      */
     public function restock(): Collection
     {
@@ -205,8 +207,8 @@ class BehaviourReport
             ->whereNotNull('v.size_id')
             ->whereNotNull('v.color_id')
             ->whereIn('v.event_type', [Event::SELECT_VARIANT, Event::ADD_CART, Event::STOCK_OUT_HIT, Event::PURCHASE])
-            ->groupBy('v.pro_id', 'v.size_id', 'v.color_id', 'p.pro_name', 's.size', 'c.color_vn', 'q.on_hand')
-            ->selectRaw('p.pro_name, s.size, c.color_vn as color, q.on_hand as stock')
+            ->groupBy('v.pro_id', 'v.size_id', 'v.color_id', 'p.pro_name', 'p.pro_hidden', 's.size', 'c.color_vn', 'q.on_hand')
+            ->selectRaw('p.pro_name, p.pro_hidden, s.size, c.color_vn as color, q.on_hand as stock')
             ->selectRaw('SUM(CASE WHEN v.event_type = ? THEN v.events ELSE 0 END) as selects', [Event::SELECT_VARIANT])
             ->selectRaw('SUM(CASE WHEN v.event_type = ? THEN v.quantity ELSE 0 END) as carts', [Event::ADD_CART])
             ->selectRaw('SUM(CASE WHEN v.event_type = ? THEN v.events ELSE 0 END) as hits', [Event::STOCK_OUT_HIT])
@@ -221,6 +223,7 @@ class BehaviourReport
 
                 return (object) [
                     'pro_name' => (string) $row->pro_name,
+                    'hidden' => (int) $row->pro_hidden !== 1,
                     'size' => $row->size === null ? null : (string) $row->size,
                     'color' => $row->color === null ? null : (string) $row->color,
                     'selects' => (int) $row->selects,
@@ -282,7 +285,8 @@ class BehaviourReport
      * A cart counts as won back when, within ATTRIBUTION_DAYS of clicking the
      * email's button, the account bought something that was in the reminded
      * cart. Orders that came some other way are not claimed, so the figure is
-     * a floor.
+     * a floor. The value is what was charged for those goods, and what is
+     * cancelled or back in stock gives no credit.
      *
      * @return list<array{step: int, sent: int, opened: int, openRate: ?float, clicked: int, clickRate: ?float, orders: int, orderRate: ?float, value: int}>
      */
@@ -301,7 +305,8 @@ class BehaviourReport
             $sent = $ofStep->count();
             $opened = $ofStep->whereNotNull('opened_at')->count();
             $clicked = $ofStep->whereNotNull('clicked_at')->count();
-            $orders = $ofStep->sum(fn (CartReminderModel $reminder) => count($recovered[$reminder->id] ?? []));
+            // Carts won back, not orders: one email can be followed by several.
+            $orders = $ofStep->filter(fn (CartReminderModel $reminder) => isset($recovered[$reminder->id]))->count();
 
             $steps[] = [
                 'step' => $step,
@@ -321,7 +326,10 @@ class BehaviourReport
 
     /**
      * Purchases of reminded products after a click, grouped into orders and
-     * credited to the latest clicked reminder before each one.
+     * credited to the latest clicked reminder that held the product. Nothing
+     * after the report's last day is read: this is a day-old report like the
+     * rest of the page, and a later email must not take today's credit away
+     * from an earlier one tomorrow.
      *
      * @param  Collection<int, CartReminderModel>  $clicked
      * @return array<int, array<string, int>> reminder id => order => value of the reminded products in it
@@ -336,27 +344,57 @@ class BehaviourReport
         $purchases = Event::query()
             ->where('event_type', Event::PURCHASE)
             ->whereIn('user_id', $byUser->keys())
-            ->whereBetween('created_at', [$clicked->min('clicked_at'), $clicked->max('clicked_at')->copy()->addDays(self::ATTRIBUTION_DAYS)])
-            ->get(['user_id', 'session_id', 'order_id', 'pro_id', 'meta', 'created_at']);
+            ->where(fn ($row) => $row->whereNull('order_id')->orWhereNotIn('order_id', DeadOrders::ids()))
+            ->whereBetween('created_at', [
+                $clicked->min('clicked_at'),
+                $clicked->max('clicked_at')->copy()->addDays(self::ATTRIBUTION_DAYS)->min($this->to->copy()->endOfDay()),
+            ])
+            ->get(['user_id', 'session_id', 'order_id', 'pro_id', 'size_id', 'color_id', 'meta', 'created_at']);
+        $orderIds = $purchases->pluck('order_id')->filter()->unique()->values()->all();
+        $returned = DeadOrders::returnedLines($orderIds);
+        $paidShare = $this->paidShare($orderIds);
         $recovered = [];
 
         foreach ($purchases as $line) {
             $reminder = $byUser->get($line->user_id)
                 ?->filter(fn (CartReminderModel $sent) => $sent->clicked_at->lte($line->created_at)
-                    && $sent->clicked_at->gte($line->created_at->copy()->subDays(self::ATTRIBUTION_DAYS)))
+                    && $sent->clicked_at->gte($line->created_at->copy()->subDays(self::ATTRIBUTION_DAYS))
+                    && in_array($line->pro_id, array_column($sent->lines, 'pro_id')))
                 ->last();
+            $kept = (int) ($line->meta['quantity'] ?? 1)
+                - (int) ($returned[DeadOrders::lineKey($line->order_id, $line->pro_id, $line->size_id, $line->color_id)]->returned ?? 0);
 
-            if ($reminder === null || ! in_array($line->pro_id, array_column($reminder->lines, 'pro_id'))) {
+            if ($reminder === null || $kept <= 0) {
                 continue;
             }
 
             // Sample data buys without an order behind it; its visit stands in.
             $order = (string) ($line->order_id ?? $line->session_id);
             $recovered[$reminder->id][$order] = ($recovered[$reminder->id][$order] ?? 0)
-                + (int) ($line->meta['quantity'] ?? 1) * (int) ($line->meta['price'] ?? 0);
+                + (int) round($kept * (int) ($line->meta['price'] ?? 0) * ($paidShare[$line->order_id] ?? 1));
         }
 
         return $recovered;
+    }
+
+    /**
+     * The part of each order's goods the customer actually paid: the coupon
+     * comes off the whole order, so each line bears its share of it.
+     *
+     * @param  array<int, mixed>  $orderIds
+     * @return array<int, float>
+     */
+    private function paidShare(array $orderIds): array
+    {
+        return DB::table('order as o')
+            ->join('order_details as d', 'd.order_id', '=', 'o.order_id')
+            ->whereIn('o.order_id', $orderIds)
+            ->where('o.order_coupon_value', '>', 0)
+            ->groupBy('o.order_id', 'o.order_coupon_value')
+            ->selectRaw('o.order_id, o.order_coupon_value as coupon, SUM(d.price * d.quantity) as goods')
+            ->get()
+            ->mapWithKeys(fn (object $order) => [$order->order_id => 1 - (int) $order->coupon / max(1, (int) $order->goods)])
+            ->all();
     }
 
     /**

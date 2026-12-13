@@ -39,12 +39,15 @@ class VisitorMiddleware
     }
 
     /**
-     * A page a person landed on, not an AJAX fragment, a redirect or an error.
+     * A page a person landed on, not an AJAX fragment, a redirect, an error, a
+     * broken image pointing at the page, or the same page again after a form.
      */
     private function isPageView(Request $request, Response $response): bool
     {
         return $request->isMethod('GET')
             && ! $request->ajax()
+            && $request->header('Sec-Fetch-Dest') !== 'image'
+            && ! $this->events->isReturning()
             && $response->getStatusCode() === Response::HTTP_OK
             && str_starts_with((string) $response->headers->get('Content-Type'), 'text/html');
     }

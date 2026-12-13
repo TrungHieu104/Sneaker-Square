@@ -726,6 +726,13 @@
                                      order. PlaceOrderAction now works all four out from the
                                      database, and the fields are gone rather than merely ignored. --}}
                                 <input type="hidden" name="note_customer" value="" id="note_customer">
+                                <input type="hidden" name="checkout_token" value="{{ $checkoutToken }}">
+                                {{-- Not prices the server takes: only what the customer agreed to,
+                                     so a change since this page was drawn can be put to them first. --}}
+                                <input type="hidden" name="expected_goods" value="{{ $expectedGoods }}">
+                                @if ($shippingQuote)
+                                    <input type="hidden" name="expected_shipping" value="{{ $shippingQuote->fee }}">
+                                @endif
                                 <input type="hidden" name="payment" value="cod">
                                 {{-- The server refuses these orders anyway; disabling the button is
                                      what tells the customer why before they click. --}}
@@ -788,6 +795,31 @@
         });
 
         refreshOrderButton();
+
+        const orderButtonLabel = orderButton.textContent;
+
+        // The server would catch a second click anyway; this is what stops the
+        // customer waiting on two requests and being shown the wrong one's answer.
+        checkoutForm.addEventListener('submit', function (event) {
+            if (checkoutForm.dataset.submitting) {
+                event.preventDefault();
+
+                return;
+            }
+
+            checkoutForm.dataset.submitting = '1';
+            orderButton.textContent = 'Đang đặt hàng...';
+            // After this handler, or the browser leaves the button out of the post.
+            setTimeout(() => { orderButton.disabled = true; });
+        });
+
+        // A page restored by the Back button keeps its scripts' state, and would
+        // otherwise stay stuck on "Đang đặt hàng...".
+        window.addEventListener('pageshow', function () {
+            delete checkoutForm.dataset.submitting;
+            orderButton.textContent = orderButtonLabel;
+            refreshOrderButton();
+        });
 
         function updateNote() {
             var noteValue = document.getElementById("floatingTextarea2").value;

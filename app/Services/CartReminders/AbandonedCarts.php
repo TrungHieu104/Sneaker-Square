@@ -5,7 +5,9 @@ namespace App\Services\CartReminders;
 use App\Models\CartReminderModel;
 use App\Models\OrderModel;
 use App\Models\UserEventModel as Event;
+use App\Services\Payment\OrderPayments;
 use App\Services\ShopSettings;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
@@ -104,13 +106,16 @@ class AbandonedCarts
 
     /**
      * The account's cart as it stands: every add since the last order, less
-     * what was taken out again.
+     * what was taken out again. An order nobody paid for before its window
+     * closed does not count: that customer still wants the shoes and has lost
+     * the cart they were in.
      */
     public function openCart(int $userId): ?AbandonedCart
     {
         $lastOrder = (int) Event::query()
             ->where('user_id', $userId)
             ->where('event_type', Event::PLACE_ORDER)
+            ->whereNotIn('order_id', $this->lapsedOrders($userId))
             ->max('event_id');
 
         $events = Event::query()
@@ -122,6 +127,7 @@ class AbandonedCarts
 
         $lines = [];
         $first = null;
+        $startedAt = null;
         $last = null;
 
         foreach ($events as $event) {
@@ -134,12 +140,16 @@ class AbandonedCarts
                 continue;
             }
 
+            $startedAt = $lines === [] ? $event->created_at : $startedAt;
             $first = $lines === [] ? $event->event_id : $first;
             $lines[$key] = [
                 'pro_id' => (int) $event->pro_id,
                 'size_id' => $event->size_id === null ? null : (int) $event->size_id,
                 'color_id' => $event->color_id === null ? null : (int) $event->color_id,
-                'quantity' => ($lines[$key]['quantity'] ?? 0) + max(1, (int) ($event->meta['quantity'] ?? 1)),
+                // The add says how many the session then held. Adding up the adds
+                // would count a pair twice when a session expired and the
+                // customer put it back. Older rows only have the amount added.
+                'quantity' => max(1, (int) ($event->meta['cart_quantity'] ?? (($lines[$key]['quantity'] ?? 0) + (int) ($event->meta['quantity'] ?? 1)))),
             ];
         }
 
@@ -147,7 +157,7 @@ class AbandonedCarts
             return null;
         }
 
-        return new AbandonedCart($userId, $userId.'-'.$first, array_values($lines), $last);
+        return new AbandonedCart($userId, $userId.'-'.$first, array_values($lines), $last, $startedAt);
     }
 
     /**
@@ -162,6 +172,7 @@ class AbandonedCarts
             ->whereIn('event_type', [Event::ADD_CART, Event::REMOVE_CART])
             ->where('user_events.created_at', '>=', $since)
             ->whereNotNull('users.email')
+            ->where('users.user_status', 1)
             ->distinct()
             ->pluck('user_events.user_id')
             ->map(fn ($id) => (int) $id)
@@ -174,7 +185,22 @@ class AbandonedCarts
      */
     private function orderedSince(int $userId, Carbon $since): bool
     {
-        return OrderModel::where('user_id', $userId)->where('created_at', '>', $since)->exists();
+        return OrderModel::where('user_id', $userId)
+            ->where('created_at', '>', $since)
+            ->whereNotIn('order_id', $this->lapsedOrders($userId))
+            ->exists();
+    }
+
+    /**
+     * Orders of this account the shop cancelled because no payment came.
+     */
+    private function lapsedOrders(int $userId): Builder
+    {
+        return DB::table('order_status_logs')
+            ->join('order', 'order.order_id', '=', 'order_status_logs.order_id')
+            ->where('order.user_id', $userId)
+            ->where('order_status_logs.note', OrderPayments::LAPSED_NOTE)
+            ->select('order_status_logs.order_id');
     }
 
     /**
@@ -187,7 +213,9 @@ class AbandonedCarts
     private function stepFor(AbandonedCart $cart, Carbon $now, array $config): ?int
     {
         $idleHours = $cart->lastActivity->diffInMinutes($now) / self::MINUTES_PER_HOUR;
-        $sent = CartReminderModel::where('cart_key', $cart->key)->pluck('sent_at', 'step');
+        $sent = CartReminderModel::where('user_id', $cart->userId)->get()
+            ->filter(fn (CartReminderModel $reminder) => $cart->owns($reminder))
+            ->pluck('sent_at', 'step');
 
         if ($sent->has(CartReminderModel::OFFER)) {
             return null;

@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\OrderStatus;
 use App\Models\UserEventModel;
+use App\Models\UserModel;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,20 @@ class ShoeSizeMemory
         $size = Auth::user()?->shoe_size ?? session(self::SESSION_KEY);
 
         return $size === null ? null : (int) $size;
+    }
+
+    /**
+     * The size measured as a guest becomes the account's, unless the account
+     * already has one of its own.
+     */
+    public function claimFor(UserModel $user): void
+    {
+        $size = session(self::SESSION_KEY);
+
+        if ($size !== null && $user->shoe_size === null) {
+            $user->shoe_size = (int) $size;
+            $user->save();
+        }
     }
 
     /**
@@ -80,6 +95,10 @@ class ShoeSizeMemory
             ->where('order.user_id', $userId)
             ->whereNotIn('order.order_status', array_map(fn (OrderStatus $status) => $status->value, self::NOT_KEPT))
             ->whereNotNull('order_details.size')
+            // A line sent back in full may have been sent back for not fitting.
+            ->whereRaw('order_details.quantity > (select coalesce(sum(i.quantity), 0) from order_return_items i
+                join order_returns r on r.return_id = i.return_id
+                where i.order_details_id = order_details.order_details_id and r.received_at is not null)')
             ->orderByDesc('order.order_id');
     }
 

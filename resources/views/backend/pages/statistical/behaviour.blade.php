@@ -105,7 +105,12 @@
                             @endif
                             @foreach ($products as $name => $variants)
                                 <div class="list-row">
-                                    <div class="fw-semibold mb-1">{{ $name }}</div>
+                                    <div class="fw-semibold mb-1">
+                                        {{ $name }}
+                                        @if ($variants->first()->hidden)
+                                            <span class="badge bg-label-secondary ms-1">đang ẩn</span>
+                                        @endif
+                                    </div>
                                     <div class="d-flex flex-wrap gap-1">
                                         @foreach ($variants as $variant)
                                             <span class="badge chip {{ $adviceClass[$variant->advice] }}" tabindex="0" data-bs-toggle="tooltip"
@@ -179,7 +184,7 @@
                     <h5 class="mb-0">Email nhắc giỏ hàng</h5>
                     <i class="bx bx-help-circle text-muted" tabindex="0" role="button" aria-label="Cách tính" data-bs-toggle="tooltip"
                         data-bs-placement="left"
-                        title="Mua lại: đơn có sản phẩm trong giỏ được nhắc, đặt trong {{ BehaviourReport::ATTRIBUTION_DAYS }} ngày sau khi khách bấm nút trong email. Đơn không qua email không được tính, nên đây là con số tối thiểu. Lượt mở chỉ đếm được khi ứng dụng mail tải hình."></i>
+                        title="Mua lại: giỏ được nhắc mà khách đã mua lại sản phẩm trong đó, trong {{ BehaviourReport::ATTRIBUTION_DAYS }} ngày sau khi bấm nút trong email. Doanh thu là tiền hàng sau giảm giá, bỏ đơn đã huỷ và hàng đã trả. Đơn không qua email không được tính, nên đây là con số tối thiểu. Lượt mở chỉ đếm được khi ứng dụng mail tải hình."></i>
                 </div>
                 <div class="card-body">
                     <div class="mb-2">
@@ -317,15 +322,15 @@
                 series: recommendations.map(block => ({ name: block.label, data: recommendationRates.map(([rate]) => block[rate] ?? 0) })),
                 colors: [colors.primary, colors.info],
                 plotOptions: { bar: { columnWidth: '50%', borderRadius: 3, dataLabels: { position: 'top' } } },
-                dataLabels: { enabled: true, offsetY: -18, formatter: value => percent(value), style: { colors: [colors.headingColor], fontSize: '11px', fontWeight: 500 } },
+                dataLabels: { enabled: true, offsetY: -18, formatter: (value, { seriesIndex, dataPointIndex }) => percent(recommendations[seriesIndex][recommendationRates[dataPointIndex][0]]), style: { colors: [colors.headingColor], fontSize: '11px', fontWeight: 500 } },
                 xaxis: { categories: [['Tỷ lệ', 'bấm'], ['Bấm rồi', 'thêm giỏ'], ['Bấm rồi', 'mua']], labels: axisLabels, axisBorder: { show: false }, axisTicks: { show: false } },
                 yaxis: { labels: { ...axisLabels, formatter: value => Math.round(value) + '%' } },
                 tooltip: {
                     y: {
                         formatter: (value, { seriesIndex, dataPointIndex }) => {
-                            const [, count, of] = recommendationRates[dataPointIndex];
+                            const [rate, count, of] = recommendationRates[dataPointIndex];
                             const block = recommendations[seriesIndex];
-                            return percent(value) + ' (' + number(block[count]) + ' / ' + number(block[of]) + ')';
+                            return percent(block[rate]) + ' (' + number(block[count]) + ' / ' + number(block[of]) + ')';
                         },
                     },
                 },

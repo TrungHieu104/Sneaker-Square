@@ -49,6 +49,8 @@ class CartController extends Controller
 
         if (! is_array($cart) || empty($cart)) {
             $request->session()->forget('coupon_data');
+            // Whatever sent the customer here may have had something to tell them.
+            $request->session()->reflash();
 
             return redirect('/gio-hang-trong');
         }
@@ -87,19 +89,21 @@ class CartController extends Controller
         };
 
         if ($refusal === self::OUT_OF_STOCK) {
-            $this->events->record(UserEventModel::STOCK_OUT_HIT, [
+            $this->events->recordOncePerDay(UserEventModel::STOCK_OUT_HIT, [
                 'pro_id' => $product->pro_id, 'size_id' => $size_id, 'color_id' => $color_id, 'meta' => ['source' => 'add_cart'],
             ]);
         }
 
         if ($refusal !== null) {
+            $this->events->markReturning();
+
             return back()->with(['iconMessage' => 'warning', 'message' => $refusal]);
         }
 
         // Name and price come from the database, never from the request. The cart
         // now holds only what the customer picked: product, size, colour, quantity.
         $price = app(CartPricingService::class)->unitPrice($product, $color_id, $size_id);
-        $this->putInCart($request, [
+        $cartQuantity = $this->putInCart($request, [
             'proSlug' => $proSlug,
             'pro_name' => $product->pro_name,
             'quantity' => $quantity,
@@ -109,12 +113,13 @@ class CartController extends Controller
         ]);
         $this->events->record(UserEventModel::ADD_CART, [
             'pro_id' => $product->pro_id, 'size_id' => $size_id, 'color_id' => $color_id,
-            'meta' => ['quantity' => $quantity, 'price' => $price],
+            'meta' => ['quantity' => $quantity, 'cart_quantity' => $cartQuantity, 'price' => $price],
         ]);
 
         // Two buttons post this form: one to carry on browsing, one to go and
         // pay. Only the second should take the customer off the page.
         if ($request->input('action') === 'stay') {
+            $this->events->markReturning();
             Session::flash('iconMessage', 'success');
 
             return back()->with('message', 'Đã thêm vào giỏ hàng.');
@@ -162,8 +167,9 @@ class CartController extends Controller
      * rather than listed twice.
      *
      * @param  array<string, mixed>  $line
+     * @return int how many of this variant the cart holds now
      */
-    private function putInCart(Request $request, array $line): void
+    private function putInCart(Request $request, array $line): int
     {
         $cart = $request->session()->get('cart', []);
 
@@ -174,12 +180,14 @@ class CartController extends Controller
                 $cart[$key]['quantity'] += $line['quantity'];
                 $request->session()->put('cart', $cart);
 
-                return;
+                return (int) $cart[$key]['quantity'];
             }
         }
 
         $cart[] = $line;
         $request->session()->put('cart', $cart);
+
+        return (int) $line['quantity'];
     }
 
     public function delPro(Request $request, string $proSlug = '')

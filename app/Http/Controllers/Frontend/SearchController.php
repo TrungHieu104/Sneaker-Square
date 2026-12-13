@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Frontend;
 
 use App\Http\Controllers\Controller;
+use App\Services\SearchKeyword;
 use App\Services\SearchSuggestions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -21,7 +22,7 @@ class SearchController extends Controller
 
     public function suggest(Request $request, SearchSuggestions $suggestions): JsonResponse
     {
-        $keyword = trim(strip_tags((string) $request->query('keyword', '')));
+        $keyword = SearchKeyword::clean($this->queryText($request, 'keyword'));
 
         return response()->json(mb_strlen($keyword) < SearchSuggestions::MIN_LENGTH
             ? $suggestions->starters()

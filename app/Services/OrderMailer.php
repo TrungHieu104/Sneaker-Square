@@ -7,15 +7,11 @@ use App\Mail\ConfirmOrder;
 use App\Models\OrderModel;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Throwable;
 
 /**
- * Sends the order confirmation.
- *
- * The controller used to do this in a method that read the order code out of
- * $_GET and addressed the mail to whoever happened to be logged in. That
- * method was also exposed on its own public route, so hitting it with someone
- * else's order code mailed you their order. Both the address and the order now
- * come from the order record itself.
+ * Sends the order confirmation. The address comes from the order record, never
+ * from whoever is logged in, so nobody can have someone else's order mailed to them.
  */
 class OrderMailer
 {
@@ -31,6 +27,12 @@ class OrderMailer
             return;
         }
 
-        Mail::to($recipient)->send(new ConfirmOrder($order));
+        // The sale has happened by now. A mail server that is down must not turn
+        // it into an error page, least of all after the money has moved.
+        try {
+            Mail::to($recipient)->send(new ConfirmOrder($order));
+        } catch (Throwable $e) {
+            report($e);
+        }
     }
 }

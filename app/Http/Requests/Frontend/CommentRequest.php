@@ -3,7 +3,9 @@
 namespace App\Http\Requests\Frontend;
 
 use App\Enums\OrderStatus;
+use App\Services\UserEventLog;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Auth;
@@ -42,6 +44,8 @@ class CommentRequest extends FormRequest
      */
     protected function failedAuthorization(): void
     {
+        app(UserEventLog::class)->markReturning();
+
         Session::flash('iconMessage', 'error');
 
         throw new HttpResponseException(
@@ -80,5 +84,15 @@ class CommentRequest extends FormRequest
             'rating.integer' => 'Số sao đánh giá phải là số nguyên!',
             'rating.between' => 'Số sao đánh giá phải từ 1 đến 5!',
         ];
+    }
+
+    /**
+     * Sent back to the page the review was written on, which is not another look at it.
+     */
+    protected function failedValidation(Validator $validator): void
+    {
+        app(UserEventLog::class)->markReturning();
+
+        parent::failedValidation($validator);
     }
 }

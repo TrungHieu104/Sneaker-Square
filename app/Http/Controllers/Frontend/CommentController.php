@@ -51,6 +51,7 @@ class CommentController extends Controller
         $comment->save();
         $events->record(UserEventModel::REVIEW, ['pro_id' => $proId, 'meta' => ['rating' => (int) $comment->rating]]);
 
+        $events->markReturning();
         Session::flash('iconMessage', 'success');
 
         return back()->with('message', 'Cảm ơn bạn đã gửi đánh giá!');

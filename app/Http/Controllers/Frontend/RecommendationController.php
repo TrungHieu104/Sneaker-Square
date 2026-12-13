@@ -29,6 +29,7 @@ class RecommendationController extends Controller
             ->with('getQuantities')
             ->where('pro_slug', $proSlug)
             ->where('pro_hidden', 1)
+            ->whereDate('pro_date', '<=', now()->toDateString())
             ->firstOrFail();
 
         $similar = $this->recommender->similarTo($product);

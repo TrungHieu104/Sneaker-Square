@@ -6,14 +6,12 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('order', function (Blueprint $table) {
             $table->id('order_id');
             $table->string('order_code', 50)->unique();
+            $table->string('checkout_token', 64)->nullable()->unique();
             $table->string('order_name', 255);
             $table->string('order_email', 255);
             $table->string('order_address', 255);
@@ -50,9 +48,6 @@ return new class extends Migration
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('order');

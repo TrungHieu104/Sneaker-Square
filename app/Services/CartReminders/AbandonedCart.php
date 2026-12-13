@@ -2,6 +2,7 @@
 
 namespace App\Services\CartReminders;
 
+use App\Models\CartReminderModel;
 use Illuminate\Support\Carbon;
 
 /**
@@ -17,5 +18,17 @@ final class AbandonedCart
         public readonly string $key,
         public readonly array $lines,
         public readonly Carbon $lastActivity,
+        public readonly ?Carbon $startedAt = null,
     ) {}
+
+    /**
+     * Whether a reminder was about this cart. The key alone will not do: it
+     * names the cart's first event, and guest events from another browser
+     * joining the account at login can put an older one in front of it.
+     */
+    public function owns(CartReminderModel $reminder): bool
+    {
+        return $reminder->cart_key === $this->key
+            || ($this->startedAt !== null && $reminder->sent_at->gte($this->startedAt));
+    }
 }

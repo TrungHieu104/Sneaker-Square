@@ -62,6 +62,8 @@ class Recommender
         $ids = Event::query()->mine($this->events->visitorId(), $this->userId())
             ->where('event_type', Event::VIEW_PRODUCT)
             ->where('pro_id', '!=', $current->pro_id)
+            // Before the limit, so products taken off sale do not use up the tiles.
+            ->whereIn('pro_id', ProductModel::where('pro_hidden', 1)->whereDate('pro_date', '<=', now()->toDateString())->select('pro_id'))
             ->groupBy('pro_id')
             ->selectRaw('pro_id, MAX(event_id) as last_seen')
             ->orderByDesc('last_seen')
@@ -73,7 +75,7 @@ class Recommender
             return collect();
         }
 
-        $products = $this->visible()->whereIn('pro_id', $ids)->get()->keyBy('pro_id');
+        $products = $this->visible()->with('getQuantities')->whereIn('pro_id', $ids)->get()->keyBy('pro_id');
 
         return $ids->map(fn (int $id) => $products->get($id))->filter()->values();
     }
@@ -84,7 +86,11 @@ class Recommender
     public function similarTo(ProductModel $current): Collection
     {
         $price = $current->priceRange()['min'];
-        $colors = $this->interestingColors() ?: $current->getQuantities->pluck('color_id')->filter()->unique()->all();
+        $interesting = $this->interestingColors();
+        $colors = $interesting ?: $current->getQuantities->pluck('color_id')->filter()->unique()->all();
+        // A new shopper has shown no interest in anything yet: the colours are
+        // only the viewed product's, and the label has to say so.
+        $colorReason = $interesting ? 'Có màu bạn quan tâm' : 'Cùng màu';
         $size = $this->sizes->remembered()['size'];
         $sizeIds = $size === null ? [] : DB::table('size')->where('size', (string) $size)->pluck('size_id')->all();
 
@@ -93,8 +99,9 @@ class Recommender
             ->where('pro_id', '!=', $current->pro_id)
             ->orderByDesc('pro_views')
             ->get()
-            ->map(function (ProductModel $candidate) use ($current, $price, $colors, $size, $sizeIds) {
-                [$score, $reasons] = $this->score($candidate, $current, $price, $colors, $size, $sizeIds);
+            ->filter(fn (ProductModel $candidate) => $candidate->getQuantities->where('quantity', '>', 0)->isNotEmpty())
+            ->map(function (ProductModel $candidate) use ($current, $price, $colors, $colorReason, $size, $sizeIds) {
+                [$score, $reasons] = $this->score($candidate, $current, $price, $colors, $colorReason, $size, $sizeIds);
 
                 return ['product' => $candidate, 'reasons' => $reasons, 'score' => $score];
             })
@@ -111,7 +118,7 @@ class Recommender
      * @param  array<int, int|string>  $sizeIds
      * @return array{0: int, 1: list<string>}
      */
-    private function score(ProductModel $candidate, ProductModel $current, int $price, array $colors, ?int $size, array $sizeIds): array
+    private function score(ProductModel $candidate, ProductModel $current, int $price, array $colors, string $colorReason, ?int $size, array $sizeIds): array
     {
         $score = 0;
         $reasons = [];
@@ -122,14 +129,17 @@ class Recommender
             $reasons[] = 'Cùng danh mục';
         }
 
-        if ($price > 0 && abs($candidate->priceRange()['min'] - $price) * 100 <= $price * self::PRICE_BAND) {
+        // The price the shopper can actually pay, not that of a size long gone.
+        $cheapest = $inStock->map(fn ($variant) => $variant->sellingPrice($candidate))->min();
+
+        if ($price > 0 && abs((int) $cheapest - $price) * 100 <= $price * self::PRICE_BAND) {
             $score += self::PRICE_SCORE;
             $reasons[] = 'Cùng tầm giá';
         }
 
         if ($colors !== [] && $inStock->whereIn('color_id', $colors)->isNotEmpty()) {
             $score++;
-            $reasons[] = 'Có màu bạn quan tâm';
+            $reasons[] = $colorReason;
         }
 
         if ($sizeIds !== [] && $inStock->whereIn('size_id', $sizeIds)->isNotEmpty()) {

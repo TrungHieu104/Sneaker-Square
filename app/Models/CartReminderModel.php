@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Services\OneUseCoupons;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -34,6 +35,16 @@ class CartReminderModel extends Model
         'opened_at' => 'datetime',
         'clicked_at' => 'datetime',
     ];
+
+    /**
+     * The email never went out: nothing may say it did, and the next run of the
+     * reminders has to be free to send it.
+     */
+    public function withdraw(): void
+    {
+        self::whereKey($this->getKey())->delete();
+        app(OneUseCoupons::class)->discard($this->coupon_id);
+    }
 
     /** @return BelongsTo<UserModel, $this> */
     public function user(): BelongsTo
