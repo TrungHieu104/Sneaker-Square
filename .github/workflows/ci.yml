@@ -124,9 +124,35 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # Reads only the lock files. Any Composer advisory fails the run (the
+      # accepted ones are listed under config.policy in composer.json); npm
+      # fails from high upwards, since its lower findings sit in build tooling
+      # that never runs on the server.
+      - name: Composer audit
+        run: composer audit --locked --no-interaction
+
+      - name: npm audit
+        run: npm audit --audit-level=high
+
   deploy:
     name: Deploy to production
-    needs: [quality, e2e, secrets]
+    needs: [quality, e2e, secrets, audit]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:

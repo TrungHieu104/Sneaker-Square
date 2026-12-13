@@ -78,6 +78,18 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "policy": {
+            "abandoned": {
+                "audit": "report"
+            },
+            "advisories": {
+                "ignore-id": {
+                    "PKSA-dsy9-9bhh-pkx6": {
+                        "reason": "laravel/pint is a dev-only formatter, never installed on the server (deploy runs composer install --no-dev). The fix (1.32.2) needs PHP 8.3 and CI runs 8.2."
+                    }
+                }
+            }
         }
     },
     "minimum-stability": "stable",
