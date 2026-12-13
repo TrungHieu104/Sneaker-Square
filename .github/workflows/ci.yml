@@ -37,6 +37,78 @@ jobs:
       - name: Feature tests
         run: php artisan test
 
+  e2e:
+    name: E2E (Playwright) and load smoke (k6)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, intl, gd, zip, pdo_sqlite, bcmath
+          coverage: none
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          npm ci --no-audit --no-fund
+          npm run build
+
+      # The seeded catalogue in SQLite, with nothing that reaches outside the
+      # runner: mail goes to the log, queues run inline.
+      - name: Prepare the site
+        run: |
+          cp .env.example .env
+          sed -i \
+            -e 's|^APP_URL=.*|APP_URL=http://127.0.0.1:8000|' \
+            -e 's|^DB_CONNECTION=.*|DB_CONNECTION=sqlite|' \
+            -e "s|^DB_DATABASE=.*|DB_DATABASE=$PWD/database/e2e.sqlite|" \
+            -e 's|^CACHE_DRIVER=.*|CACHE_DRIVER=file|' \
+            -e 's|^RESPONSE_CACHE_DRIVER=.*|RESPONSE_CACHE_DRIVER=file|' \
+            -e 's|^QUEUE_CONNECTION=.*|QUEUE_CONNECTION=sync|' \
+            -e 's|^SESSION_DRIVER=.*|SESSION_DRIVER=file|' \
+            -e 's|^MAIL_MAILER=.*|MAIL_MAILER=log|' \
+            .env
+          echo "RESPONSE_CACHE_ENABLED=false" >> .env
+          echo "WALLET_SIGNING_KEY=$(openssl rand -hex 32)" >> .env
+          php artisan key:generate
+          touch database/e2e.sqlite
+          php artisan migrate --seed --force
+
+      - name: Start the site
+        run: |
+          PHP_CLI_SERVER_WORKERS=4 nohup php artisan serve --host=127.0.0.1 --port=8000 > storage/logs/serve.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf -o /dev/null http://127.0.0.1:8000/ && exit 0; sleep 1; done
+          cat storage/logs/serve.log
+          exit 1
+
+      - name: E2E tests (Playwright)
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test -c tests/E2E/playwright.config.js
+
+      # A smoke run only: the runner is not the server, so NFR3 itself is
+      # measured against staging (tests/Performance/load-test.js).
+      - name: Load smoke (k6)
+        run: |
+          curl -sL https://github.com/grafana/k6/releases/download/v2.4.0/k6-v2.4.0-linux-amd64.tar.gz | tar xz
+          BASE_URL=http://127.0.0.1:8000 VUS=10 DURATION=20s ./k6-v2.4.0-linux-amd64/k6 run tests/Performance/load-test.js
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: |
+            tests/E2E/playwright-report
+            storage/logs
+
   secrets:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
@@ -54,7 +126,7 @@ jobs:
 
   deploy:
     name: Deploy to production
-    needs: [quality, secrets]
+    needs: [quality, e2e, secrets]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment:

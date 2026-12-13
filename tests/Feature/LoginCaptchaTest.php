@@ -34,6 +34,20 @@ class LoginCaptchaTest extends TestCase
             ->assertSessionHasNoErrors();
     }
 
+    // TC-A17-6
+    public function test_sai_mat_khau_thi_dem_that_bai_tang_mot_va_bao_sai(): void
+    {
+        $user = $this->makeUser(email: 'dangnhap@example.test');
+
+        $this->withSession(['login_attempts' => 1])
+            ->post(route('user.login_post'), ['email' => $user->email, 'password' => 'SaiMatKhau123!'])
+            ->assertRedirect()
+            ->assertSessionHas('login_attempts', 2)
+            ->assertSessionHas('message', 'Tài khoản hoặc mật khẩu không chính xác.');
+
+        $this->assertGuest();
+    }
+
     public function test_sau_nhieu_lan_that_bai_thi_bat_buoc_co_captcha(): void
     {
         $this->withSession(['login_attempts' => 4])

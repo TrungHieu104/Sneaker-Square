@@ -39,6 +39,15 @@ class ProductListingFilterTest extends TestCase
         return collect($response->assertOk()->viewData('getAllProduct')->items())->pluck('pro_slug')->sort()->values()->all();
     }
 
+    // TC-A01-6
+    public function test_bo_loc_khong_ra_san_pham_nao_thi_quay_lai_trang_truoc_kem_thong_bao(): void
+    {
+        $this->from(route('product.page'))
+            ->get(route('product.page', ['min_price' => 9_000_000]))
+            ->assertRedirect(route('product.page'))
+            ->assertSessionHas('message', 'Không tìm thấy sản phẩm nào.');
+    }
+
     public function test_loc_theo_khoang_gia_chi_con_san_pham_trong_khoang(): void
     {
         $response = $this->get(route('product.page', ['min_price' => 1_000_000, 'max_price' => 2_000_000]));
