@@ -60,8 +60,12 @@ database named `sneaker_square`.
 
 ### Database — Option 1: import the SQL dump (includes demo data)
 
+The dump is the database Option 2 builds, so the two end up the same. Re-export it
+from a fresh `migrate --seed` database whenever a migration is added.
+
 ```bash
 mysql -u root -p sneaker_square < database/sneaker_square.sql
+php artisan storage:link
 ```
 
 ### Database — Option 2: migrate & seed
