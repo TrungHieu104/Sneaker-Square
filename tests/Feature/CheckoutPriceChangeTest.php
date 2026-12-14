@@ -65,6 +65,17 @@ class CheckoutPriceChangeTest extends TestCase
         ]);
     }
 
+    private function hideProductBesideAnother(): void
+    {
+        $kept = $this->makeProduct(price: 500_000, stock: 5, slug: 'giay-van-ban');
+        $this->product->pro_hidden = 0;
+        $this->product->save();
+
+        $this->actingAs($this->customer)->withSession([
+            'cart' => [$this->cartLine($this->product), $this->cartLine($kept)],
+        ]);
+    }
+
     /**
      * @param  array<string, mixed>  $fields
      */
@@ -200,6 +211,26 @@ class CheckoutPriceChangeTest extends TestCase
 
         $this->followingRedirects()->place()->assertSee('vừa bị ẩn');
 
+        $this->assertSame(0, OrderModel::count());
+    }
+
+    // One line of two has gone: the customer stays on checkout and is told why.
+    public function test_mot_dong_bi_an_thi_trang_thanh_toan_bao_san_pham_bi_an(): void
+    {
+        $this->hideProductBesideAnother();
+
+        $this->get(route('product.checkout'))->assertRedirect();
+
+        $this->assertStringContainsString('vừa bị ẩn', (string) session('message'));
+    }
+
+    public function test_mot_dong_bi_an_khi_dat_hang_thi_khong_tao_don_va_bao_san_pham_bi_an(): void
+    {
+        $this->hideProductBesideAnother();
+
+        $this->place()->assertRedirect();
+
+        $this->assertStringContainsString('vừa bị ẩn', (string) session('message'));
         $this->assertSame(0, OrderModel::count());
     }
 
