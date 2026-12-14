@@ -2,19 +2,19 @@
 
 **Đề tài:** Xây dựng website thương mại điện tử bán giày thể thao tích hợp AI gợi ý sản phẩm và quản lý thông minh
 
-Báo cáo trình bày kết quả phân tích tĩnh mã nguồn Sneaker Square ngày 13/12/2026, trên commit 3981216 của nhánh `main`, đối chiếu với tiêu chí TC2.4 của rubric và các metric M4, M5 trong bản cam kết.
+Báo cáo trình bày kết quả phân tích tĩnh mã nguồn Sneaker Square ngày 14/12/2026, trên commit 7af5188, đối chiếu với tiêu chí TC2.4 của rubric và các metric M4, M5 trong bản cam kết.
 
 ## 1. Kết quả theo metric
 
-| # | Metric | Công cụ | Cam kết | Mức 5 của rubric | Kết quả ngày 13/12/2026 |
+| # | Metric | Công cụ | Cam kết | Mức 5 của rubric | Kết quả ngày 14/12/2026 |
 |---|---|---|---|---|---|
 | M4 | Lỗi định dạng mã và lỗi phân tích tĩnh | Laravel Pint, Larastan | 0 lỗi | 0 lỗi lint | 0 lỗi Pint, 0 lỗi Larastan |
 | — | Số lỗi lint trên 1.000 dòng mã | Pint, Larastan, SonarQube | — | 0 | 0 |
-| M5 | Issue Blocker và Critical | SonarQube, bộ luật Sonar way extended | 0 | 0 | 0 Blocker, 1 Critical |
+| M5 | Issue Blocker và Critical | SonarQube, bộ luật Sonar way extended | 0 | 0 | 0 Blocker, 0 Critical |
 | M5 | Bugs và Vulnerabilities | SonarQube | 0; 0 | — | 0; 0 |
 | M5 | Tỷ lệ mã trùng lặp | SonarQube | ≤ 3% | ≤ 3% | 1,7% |
 
-Số lỗi lint trên 1.000 dòng lấy tổng lỗi của Pint và Larastan (0) chia cho 24.220 dòng mã PHP mà SonarQube đếm. M4 và tỷ lệ trùng lặp đạt cam kết. M5 còn 1 issue Critical nên chưa đạt mức 0 đã cam kết; issue này nằm trong ngưỡng Mức 4 của rubric (≤ 2) và có cách sửa ở mục 4.
+Số lỗi lint trên 1.000 dòng lấy tổng lỗi của Pint và Larastan (0) chia cho 24.221 dòng mã PHP mà SonarQube đếm. M4, M5 và tỷ lệ trùng lặp đều đạt cam kết.
 
 ## 2. Lint và phân tích kiểu
 
@@ -31,11 +31,11 @@ Phân tích bằng SonarQube Community Build 26.12 chạy trong Docker, bộ lu�
 
 | Chỉ số | Kết quả |
 |---|---|
-| Dòng mã PHP được phân tích | 24.220 (421 tệp) |
-| Blocker / Critical / Major / Minor | 0 / 1 / 0 / 0 |
+| Dòng mã PHP được phân tích | 24.221 (421 tệp) |
+| Blocker / Critical / Major / Minor | 0 / 0 / 0 / 0 |
 | Bugs / Vulnerabilities / Security Hotspots | 0 / 0 / 0 |
 | Xếp hạng Reliability / Security / Maintainability | A / A / A |
-| Mã trùng lặp | 1,7% (636 / 38.169 dòng) |
+| Mã trùng lặp | 1,7% (636 / 38.171 dòng) |
 | Quality gate | Passed |
 
 ![Hình 1: Tổng quan dự án trên SonarQube](Phan-tich-tinh-SonarQube-tong-quan.png)
@@ -46,7 +46,7 @@ Phân tích bằng SonarQube Community Build 26.12 chạy trong Docker, bộ lu�
 
 *Hình 2: Danh sách issue còn mở*
 
-Kiểm tra thêm với bộ luật chặt nhất "Sonar way comprehensive" (176 luật PHP): 0 Blocker, vẫn 1 Critical như trên, 44 Major và 8 Minor. Major chủ yếu là hàm có nhiều hơn 3 lệnh `return` (29), tham số không dùng do chữ ký route bắt buộc (6) và lớp có quá nhiều phương thức (5).
+Kiểm tra thêm với bộ luật chặt nhất "Sonar way comprehensive" (176 luật PHP): 0 Blocker, 0 Critical, 44 Major và 8 Minor. Major chủ yếu là hàm có nhiều hơn 3 lệnh `return` (29), tham số không dùng do chữ ký route bắt buộc (6) và lớp có quá nhiều phương thức (5).
 
 **Phạm vi phân tích** (sonar-project.properties): mã nguồn là app, routes, config, database; test là tests. Loại khỏi phân tích:
 
@@ -59,7 +59,7 @@ Kiểm tra thêm với bộ luật chặt nhất "Sonar way comprehensive" (176 
 
 | # | Nợ kỹ thuật | Kế hoạch | Trạng thái |
 |---|---|---|---|
-| 1 | Issue Critical php:S1192: chuỗi thông báo "Opps!!! Sản phẩm trong giỏ hàng…" lặp 3 lần trong CheckoutController | Đưa chuỗi vào hằng `private const` của lớp, đúng quy ước "chuỗi lặp từ 3 lần" | Chưa sửa |
+| 1 | Issue Critical php:S1192: chuỗi thông báo "Opps!!! Sản phẩm trong giỏ hàng…" lặp 3 lần trong CheckoutController | Đưa chuỗi vào hằng `private const` của lớp, đúng quy ước "chuỗi lặp từ 3 lần" | Đã sửa ngày 14/12/2026 (commit 7af5188) |
 | 2 | Larastan mới ở mức 2; mức 3–5 còn khoảng 70 lỗi, phần lớn do gán 0/1 cho cột boolean | Thêm cast `boolean` cho các cột cờ, nâng từng mức, không dùng baseline | Kế hoạch |
 | 3 | Blade trùng lặp 23,05% (7.493 / 32.501 dòng, đo bằng jscpd ngày 13/12/2026) | Tách form tạo/sửa và bảng danh sách trang quản trị thành Blade component | Kế hoạch |
 | 4 | Controller quản trị lớn: OrderAdminController, ProductQuantityController, AuthAdminController | Tách theo trách nhiệm như đã làm với ProductController | Kế hoạch |
