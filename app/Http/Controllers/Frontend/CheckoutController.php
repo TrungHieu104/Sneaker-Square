@@ -58,6 +58,8 @@ class CheckoutController extends Controller
 
     private const DOUBLE_CLICK_SECONDS = 60;
 
+    private const PRODUCT_HIDDEN = 'Opps!!! Sản phẩm trong giỏ hàng của bạn vừa bị ẩn, hãy mua sản phẩm khác !';
+
     public function __construct(
         Request $request,
         private readonly CartService $cart,
@@ -88,7 +90,7 @@ class CheckoutController extends Controller
         if (isset($get['isRemove']) && $get['isRemove']) {
             Session::flash('iconMessage', 'error');
 
-            return redirect()->back()->with('message', 'Opps!!! Sản phẩm trong giỏ hàng của bạn vừa bị ẩn, hãy mua sản phẩm khác !');
+            return redirect()->back()->with('message', self::PRODUCT_HIDDEN);
         }
         if (isset($get['isntEnough']) && $get['isntEnough']) {
             Session::flash('iconMessage', 'error');
@@ -211,7 +213,7 @@ class CheckoutController extends Controller
     {
         $request->session()->forget('coupon_data');
         $message = match (true) {
-            $check['isRemove'] ?? false => 'Opps!!! Sản phẩm trong giỏ hàng của bạn vừa bị ẩn, hãy mua sản phẩm khác !',
+            $check['isRemove'] ?? false => self::PRODUCT_HIDDEN,
             $check['isntEnough'] ?? false => 'Opps!!! Sản phẩm trong giỏ hàng của bạn vừa hết hàng nên đã được gỡ khỏi giỏ.',
             default => null,
         };
@@ -231,7 +233,7 @@ class CheckoutController extends Controller
     private function screeningRefusal(array $check): ?array
     {
         return match (true) {
-            $check['isRemove'] ?? false => ['icon' => 'error', 'message' => 'Opps!!! Sản phẩm trong giỏ hàng của bạn vừa bị ẩn, hãy mua sản phẩm khác !'],
+            $check['isRemove'] ?? false => ['icon' => 'error', 'message' => self::PRODUCT_HIDDEN],
             $check['isntEnough'] ?? false => ['icon' => 'error', 'message' => 'Opps!!! Sản phẩm trong giỏ hàng của bạn không đủ số lượng trong kho, hãy giảm số lượng mua !'],
             default => null,
         };
