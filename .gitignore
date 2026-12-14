@@ -32,5 +32,6 @@ auth.json
 *.pptx
 docs/*
 !docs/technical/
+!docs/ho-so-minh-chung/
 /.playwright-cli/
 /public/sitemap.xml

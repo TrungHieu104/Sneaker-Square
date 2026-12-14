@@ -1,0 +1,626 @@
+
+
+Code Coverage Report:
+  2026-12-13 09:44:57
+
+ Summary:
+  Classes: 69.43% (218/314)
+  Methods: 86.27% (1408/1632)
+  Lines:   94.68% (10361/10943)
+
+App\Actions\AddStockVariantAction
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% ( 11/ 11)
+App\Actions\CancelOrderAction
+  Methods:  50.00% ( 1/ 2)   Lines:  88.24% ( 15/ 17)
+App\Actions\CloseConversationAction
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 18/ 18)
+App\Actions\CompleteOrderAction
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 10/ 10)
+App\Actions\ConfirmPaymentAction
+  Methods:  50.00% ( 2/ 4)   Lines:  87.50% ( 63/ 72)
+App\Actions\HandOffToStaffAction
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 32/ 32)
+App\Actions\LogOutCustomerAction
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% (  5/  5)
+App\Actions\LoseParcelAction
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 13/ 13)
+App\Actions\OfferCartCouponAction
+  Methods:  50.00% ( 1/ 2)   Lines:  95.24% ( 20/ 21)
+App\Actions\PayOrderCashbackAction
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 13/ 13)
+App\Actions\PlaceOrderAction
+  Methods:  75.00% ( 6/ 8)   Lines:  98.02% ( 99/101)
+App\Actions\ReceiveCustomerMessageAction
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 13/ 13)
+App\Actions\ReceiveReturnedParcelAction
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 12/ 12)
+App\Actions\ReceiveStockAction
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 22/ 22)
+App\Actions\ReorderFaqAction
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 13/ 13)
+App\Actions\ReplyToCustomerAction
+  Methods:  66.67% ( 2/ 3)   Lines:  97.14% ( 34/ 35)
+App\Actions\ResolveQuestionGroupAction
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% ( 24/ 24)
+App\Actions\SavePageAction
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 16/ 16)
+App\Actions\SendCampaignAction
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% ( 50/ 50)
+App\Actions\SignInWithProviderAction
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 28/ 28)
+App\Console\Commands\AggregateEvents
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 22/ 22)
+App\Console\Commands\AutoCompleteOrders
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% ( 16/ 16)
+App\Console\Commands\CheckWallets
+  Methods:  87.50% ( 7/ 8)   Lines:  87.95% ( 73/ 83)
+App\Console\Commands\ClearSampleData
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% ( 16/ 16)
+App\Console\Commands\CloseIdleAssistantChats
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  2/  2)
+App\Console\Commands\EvaluateAssistant
+  Methods:  25.00% ( 1/ 4)   Lines:  93.33% ( 56/ 60)
+App\Console\Commands\ExpireStaleTopups
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  2/  2)
+App\Console\Commands\ExpireUnpaidOrders
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  3/  3)
+App\Console\Commands\GenerateSitemap
+  Methods:  66.67% ( 2/ 3)   Lines:  96.15% ( 25/ 26)
+App\Console\Commands\MovePagesFromFaq
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 49/ 49)
+App\Console\Commands\PayDueCashbacks
+  Methods:   0.00% ( 0/ 1)   Lines:  85.71% ( 12/ 14)
+App\Console\Commands\RecalculateCustomerSegments
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  2/  2)
+App\Console\Commands\RemindAbandonedCarts
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  5/  5)
+App\Console\Commands\ResetShopData
+  Methods:  60.00% ( 3/ 5)   Lines:  91.94% ( 57/ 62)
+App\Console\Commands\SeedSampleData
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% ( 15/ 15)
+App\Console\Kernel
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 15/ 15)
+App\Enums\AssistantIntent
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 12/ 12)
+App\Enums\AssistantTopic
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  6/  6)
+App\Enums\CustomerSegment
+  Methods: 100.00% ( 6/ 6)   Lines: 100.00% ( 36/ 36)
+App\Enums\OrderStatus
+  Methods:  80.00% ( 8/10)   Lines:  82.61% ( 38/ 46)
+App\Events\AdminNoticesChanged
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% (  4/  4)
+App\Events\AssistantChatChanged
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% (  7/  7)
+App\Events\ShipmentChanged
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% (  5/  5)
+App\Exceptions\CheckoutTotalChanged
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Exceptions\Handler
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  2/  2)
+App\Exceptions\InsufficientStockException
+  Methods:  50.00% ( 1/ 2)   Lines:  85.71% (  6/  7)
+App\Exports\ExportAccounts
+  Methods: 100.00% ( 7/ 7)   Lines: 100.00% ( 13/ 13)
+App\Exports\ExportCoupon
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% ( 20/ 20)
+App\Exports\ExportOrder
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% ( 12/ 12)
+App\Exports\ExportStatistic
+  Methods: 100.00% (13/13)   Lines: 100.00% ( 26/ 26)
+App\Exports\Sheets\ListingSheet
+  Methods: 100.00% (11/11)   Lines: 100.00% ( 33/ 33)
+App\Exports\Sheets\OrderSheet
+  Methods: 100.00% ( 7/ 7)   Lines: 100.00% ( 20/ 20)
+App\Http\Controllers\Backend\AssistantAdminController
+  Methods: 100.00% ( 9/ 9)   Lines: 100.00% ( 52/ 52)
+App\Http\Controllers\Backend\AssistantKnowledgeController
+  Methods: 100.00% ( 7/ 7)   Lines: 100.00% ( 40/ 40)
+App\Http\Controllers\Backend\AuthAdminController
+  Methods:  75.00% (21/28)   Lines:  90.72% (215/237)
+App\Http\Controllers\Backend\BehaviourController
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 17/ 17)
+App\Http\Controllers\Backend\BlogAdminController
+  Methods:  93.33% (14/15)   Lines:  99.28% (137/138)
+App\Http\Controllers\Backend\BlogCateController
+  Methods:  92.86% (13/14)   Lines:  99.05% (104/105)
+App\Http\Controllers\Backend\CampaignController
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 21/ 21)
+App\Http\Controllers\Backend\CateSlideAdminController
+  Methods:  92.86% (13/14)   Lines:  99.03% (102/103)
+App\Http\Controllers\Backend\CommentAdminController
+  Methods:  69.23% ( 9/13)   Lines:  91.11% ( 41/ 45)
+App\Http\Controllers\Backend\ContactFormController
+  Methods:  76.47% (13/17)   Lines:  93.75% ( 60/ 64)
+App\Http\Controllers\Backend\CouponAdminController
+  Methods:  93.75% (15/16)   Lines:  99.32% (147/148)
+App\Http\Controllers\Backend\CustomerSegmentController
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 10/ 10)
+App\Http\Controllers\Backend\DashboardController
+  Methods:  94.44% (17/18)   Lines:  99.37% (157/158)
+App\Http\Controllers\Backend\FaqAdminController
+  Methods:  92.31% (12/13)   Lines:  98.18% ( 54/ 55)
+App\Http\Controllers\Backend\FaqGroupAdminController
+  Methods: 100.00% ( 9/ 9)   Lines: 100.00% ( 27/ 27)
+App\Http\Controllers\Backend\GhnSimulatorController
+  Methods:  87.50% ( 7/ 8)   Lines:  98.81% ( 83/ 84)
+App\Http\Controllers\Backend\ImageController
+  Methods:  84.62% (11/13)   Lines:  97.50% ( 78/ 80)
+App\Http\Controllers\Backend\MenusAdminController
+  Methods:  87.50% (14/16)   Lines:  97.58% (121/124)
+App\Http\Controllers\Backend\OpenCartController
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 25/ 25)
+App\Http\Controllers\Backend\OrderAdminController
+  Methods:  42.31% (11/26)   Lines:  63.01% (155/246)
+App\Http\Controllers\Backend\PageAdminController
+  Methods:  60.00% ( 9/15)   Lines:  92.86% ( 78/ 84)
+App\Http\Controllers\Backend\ProductAdminController
+  Methods:  87.50% (14/16)   Lines:  98.90% (179/181)
+App\Http\Controllers\Backend\ProductCateController
+  Methods:  86.67% (13/15)   Lines:  98.37% (121/123)
+App\Http\Controllers\Backend\ProductQuantityController
+  Methods:  29.41% ( 5/17)   Lines:  72.06% (147/204)
+App\Http\Controllers\Backend\PromotionAdminController
+  Methods:  86.67% (13/15)   Lines:  98.60% (141/143)
+App\Http\Controllers\Backend\ReturnAdminController
+  Methods:  69.23% ( 9/13)   Lines:  89.71% ( 61/ 68)
+App\Http\Controllers\Backend\ShopSettingController
+  Methods: 100.00% ( 9/ 9)   Lines: 100.00% ( 37/ 37)
+App\Http\Controllers\Backend\TagsAdminController
+  Methods:  92.86% (13/14)   Lines:  98.75% ( 79/ 80)
+App\Http\Controllers\Backend\WalletAdminController
+  Methods:  80.00% ( 4/ 5)   Lines:  54.55% ( 24/ 44)
+App\Http\Controllers\Controller
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 15/ 15)
+App\Http\Controllers\Frontend\AssistantController
+  Methods: 100.00% ( 7/ 7)   Lines: 100.00% ( 36/ 36)
+App\Http\Controllers\Frontend\AuthUserController
+  Methods: 100.00% (11/11)   Lines: 100.00% ( 58/ 58)
+App\Http\Controllers\Frontend\BlogController
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% (103/103)
+App\Http\Controllers\Frontend\CampaignLinkController
+  Methods: 100.00% ( 7/ 7)   Lines: 100.00% ( 44/ 44)
+App\Http\Controllers\Frontend\CartController
+  Methods:  81.82% ( 9/11)   Lines:  94.21% (114/121)
+App\Http\Controllers\Frontend\CartReminderController
+  Methods: 100.00% ( 6/ 6)   Lines: 100.00% ( 29/ 29)
+App\Http\Controllers\Frontend\CheckoutController
+  Methods:  53.33% ( 8/15)   Lines:  82.35% ( 98/119)
+App\Http\Controllers\Frontend\CommentController
+  Methods:  14.29% ( 1/ 7)   Lines:  70.00% ( 14/ 20)
+App\Http\Controllers\Frontend\Concerns\ScreensSessionCart
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 21/ 21)
+App\Http\Controllers\Frontend\Concerns\SharesStorefrontLayout
+  Methods:  50.00% ( 1/ 2)   Lines:  57.14% (  8/ 14)
+App\Http\Controllers\Frontend\CustomerOrderController
+  Methods:  40.00% ( 2/ 5)   Lines:  87.93% ( 51/ 58)
+App\Http\Controllers\Frontend\DataConsentController
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  2/  2)
+App\Http\Controllers\Frontend\DeliveryInfoController
+  Methods:  90.00% ( 9/10)   Lines:  97.37% ( 74/ 76)
+App\Http\Controllers\Frontend\EventBeaconController
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 23/ 23)
+App\Http\Controllers\Frontend\FootMeasureController
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 24/ 24)
+App\Http\Controllers\Frontend\HomeController
+  Methods: 100.00% ( 8/ 8)   Lines: 100.00% ( 74/ 74)
+App\Http\Controllers\Frontend\OrderPaymentController
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% ( 27/ 27)
+App\Http\Controllers\Frontend\PaymentCallbackController
+  Methods:  55.56% ( 5/ 9)   Lines:  89.89% ( 80/ 89)
+App\Http\Controllers\Frontend\ProductController
+  Methods:  66.67% ( 4/ 6)   Lines:  95.58% (108/113)
+App\Http\Controllers\Frontend\RecommendationController
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 21/ 21)
+App\Http\Controllers\Frontend\SearchController
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% (  5/  5)
+App\Http\Controllers\Frontend\ShippingController
+  Methods:  66.67% ( 4/ 6)   Lines:  60.00% ( 12/ 20)
+App\Http\Controllers\Frontend\ShippingWebhookController
+  Methods:  50.00% ( 1/ 2)   Lines:  75.00% ( 21/ 28)
+App\Http\Controllers\Frontend\SitemapController
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  2/  2)
+App\Http\Controllers\Frontend\SizeChartController
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  4/  4)
+App\Http\Controllers\Frontend\SocialLoginController
+  Methods:  83.33% ( 5/ 6)   Lines:  95.45% ( 21/ 22)
+App\Http\Controllers\Frontend\UserController
+  Methods:  68.42% (13/19)   Lines:  92.00% (115/125)
+App\Http\Controllers\Frontend\WalletController
+  Methods:  50.00% ( 2/ 4)   Lines:  85.19% ( 23/ 27)
+App\Http\Controllers\Frontend\WishListController
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% ( 53/ 53)
+App\Http\Middleware\AuthAdminMiddleware
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% ( 12/ 12)
+App\Http\Middleware\Authenticate
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Http\Middleware\CustomCKFinderAuth
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  6/  6)
+App\Http\Middleware\EnsureAccountActive
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% (  9/  9)
+App\Http\Middleware\RedirectIfAuthenticated
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  5/  5)
+App\Http\Middleware\VisitorMiddleware
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 16/ 16)
+App\Http\Requests\Backend\AccountRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 27/ 27)
+App\Http\Requests\Backend\AccountUpRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 18/ 18)
+App\Http\Requests\Backend\AssistantAnswerRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 26/ 26)
+App\Http\Requests\Backend\AssistantPublishRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 14/ 14)
+App\Http\Requests\Backend\AssistantReplyRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  8/  8)
+App\Http\Requests\Backend\AssistantSettingRequest
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 18/ 18)
+App\Http\Requests\Backend\CampaignRequest
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 25/ 25)
+App\Http\Requests\Backend\CartCouponOfferRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 20/ 20)
+App\Http\Requests\Backend\CartReminderSettingRequest
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 20/ 20)
+App\Http\Requests\Backend\CateNewsRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 23/ 23)
+App\Http\Requests\Backend\CateNewsUpdateRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 21/ 21)
+App\Http\Requests\Backend\CateSlideRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 10/ 10)
+App\Http\Requests\Backend\CateSlideUpdate
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 10/ 10)
+App\Http\Requests\Backend\ColorRequest
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 17/ 17)
+App\Http\Requests\Backend\CouponRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 42/ 42)
+App\Http\Requests\Backend\CouponUpRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 40/ 40)
+App\Http\Requests\Backend\FaqGroupRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 12/ 12)
+App\Http\Requests\Backend\FaqReorderRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  6/  6)
+App\Http\Requests\Backend\FaqRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 17/ 17)
+App\Http\Requests\Backend\ImageRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  9/  9)
+App\Http\Requests\Backend\InfoPassUpRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 12/ 12)
+App\Http\Requests\Backend\LoginRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  9/  9)
+App\Http\Requests\Backend\MenuRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 19/ 19)
+App\Http\Requests\Backend\MenuUpRequest
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 28/ 28)
+App\Http\Requests\Backend\NewsRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 31/ 31)
+App\Http\Requests\Backend\NewsUpdateRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 25/ 25)
+App\Http\Requests\Backend\PageRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 14/ 14)
+App\Http\Requests\Backend\PageUpdateRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 12/ 12)
+App\Http\Requests\Backend\PermissionRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 10/ 10)
+App\Http\Requests\Backend\ProductCateRequest
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 19/ 19)
+App\Http\Requests\Backend\ProductQuantityRequest
+  Methods:  87.50% ( 7/ 8)   Lines:  99.14% (115/116)
+App\Http\Requests\Backend\ProductRequest
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% ( 59/ 59)
+App\Http\Requests\Backend\ProductUpdateRequest
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  3/  3)
+App\Http\Requests\Backend\ProductVariantPriceRequest
+  Methods:  85.71% ( 6/ 7)   Lines:  94.74% ( 36/ 38)
+App\Http\Requests\Backend\PromotionRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 37/ 37)
+App\Http\Requests\Backend\PromotionUpRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 31/ 31)
+App\Http\Requests\Backend\SegmentOfferSettingRequest
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 27/ 27)
+App\Http\Requests\Backend\ShippingCodeRequest
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 16/ 16)
+App\Http\Requests\Backend\ShopInfoRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 16/ 16)
+App\Http\Requests\Backend\ShopSettingRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 21/ 21)
+App\Http\Requests\Backend\SocialLoginSettingRequest
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% (  7/  7)
+App\Http\Requests\Backend\StockAdjustRequest
+  Methods: 100.00% ( 8/ 8)   Lines: 100.00% ( 34/ 34)
+App\Http\Requests\Backend\StockVariantRequest
+  Methods:  90.00% ( 9/10)   Lines:  98.28% ( 57/ 58)
+App\Http\Requests\Backend\TagsRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 15/ 15)
+App\Http\Requests\Backend\TagsUpdateRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 14/ 14)
+App\Http\Requests\Backend\UserInfoUpRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 18/ 18)
+App\Http\Requests\Frontend\AssistantMessageRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 10/ 10)
+App\Http\Requests\Frontend\Authuser\ChangeEmailRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  9/  9)
+App\Http\Requests\Frontend\Authuser\DeliveryRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 28/ 28)
+App\Http\Requests\Frontend\Authuser\LoginRequest
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 25/ 25)
+App\Http\Requests\Frontend\Authuser\RegisterRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 32/ 32)
+App\Http\Requests\Frontend\Authuser\ResetpassRequets
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 22/ 22)
+App\Http\Requests\Frontend\Authuser\UserInfoRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 16/ 16)
+App\Http\Requests\Frontend\CheckoutRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 13/ 13)
+App\Http\Requests\Frontend\CommentRequest
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% ( 35/ 35)
+App\Http\Requests\Frontend\ContactFormRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 20/ 20)
+App\Http\Requests\Frontend\CouponCheckRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 10/ 10)
+App\Http\Requests\Frontend\DataConsentRequest
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 15/ 15)
+App\Http\Requests\Frontend\ReturnOrderRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 22/ 22)
+App\Http\Requests\Frontend\WalletTopupRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 13/ 13)
+App\Http\Requests\Frontend\WalletWithdrawRequest
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 16/ 16)
+App\Jobs\AnswerCustomerQuestion
+  Methods:  66.67% ( 2/ 3)   Lines:  94.44% ( 17/ 18)
+App\Listeners\ClaimAssistantConversations
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% (  3/  3)
+App\Listeners\ClaimVisitorEvents
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% (  4/  4)
+App\Listeners\LogFailedMail
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  7/  7)
+App\Listeners\LogSentMail
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  7/  7)
+App\Mail\AssistantReplyMail
+  Methods:  66.67% ( 2/ 3)   Lines:  12.50% (  2/ 16)
+App\Mail\CampaignMail
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% ( 22/ 22)
+App\Mail\CartReminderMail
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% ( 24/ 24)
+App\Mail\ConfirmOrder
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% ( 30/ 30)
+App\Mail\ContactMail
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% (  8/  8)
+App\Mail\CouponMail
+  Methods:  25.00% ( 1/ 4)   Lines:  16.67% (  1/  6)
+App\Mail\RegisterMail
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% ( 10/ 10)
+App\Mail\ResetPassword
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 14/ 14)
+App\Mail\sendMailPass
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% (  8/  8)
+App\Models\AssistantConversationModel
+  Methods: 100.00% ( 7/ 7)   Lines: 100.00% ( 10/ 10)
+App\Models\AssistantMessageModel
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 15/ 15)
+App\Models\AssistantUnansweredModel
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 10/ 10)
+App\Models\CampaignModel
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Models\CampaignRecipientModel
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% (  5/  5)
+App\Models\CartReminderModel
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  4/  4)
+App\Models\CateNewsModel
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Models\CategoryModel
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  3/  3)
+App\Models\CommentModel
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% (  2/  2)
+App\Models\Concerns\ClearsResponseCache
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  3/  3)
+App\Models\ContactFormModel
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  4/  4)
+App\Models\CouponModel
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Models\CustomerSegmentModel
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Models\FaqGroupModel
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 10/ 10)
+App\Models\FaqModel
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% (  2/  2)
+App\Models\ImageModel
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Models\MenuModel
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Models\NewsModel
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  3/  3)
+App\Models\OrderCashbackModel
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Models\OrderDetailModel
+  Methods:  50.00% ( 1/ 2)   Lines:  50.00% (  1/  2)
+App\Models\OrderModel
+  Methods:  84.38% (27/32)   Lines:  95.28% (101/106)
+App\Models\OrderReturnItemModel
+  Methods:  66.67% ( 2/ 3)   Lines:  66.67% (  2/  3)
+App\Models\OrderReturnModel
+  Methods: 100.00% (11/11)   Lines: 100.00% ( 39/ 39)
+App\Models\PageModel
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  3/  3)
+App\Models\PaymentAttemptModel
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% (  2/  2)
+App\Models\ProductModel
+  Methods:  92.31% (24/26)   Lines:  97.96% ( 96/ 98)
+App\Models\ProductQuantityModel
+  Methods: 100.00% ( 8/ 8)   Lines: 100.00% ( 16/ 16)
+App\Models\TagsModel
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Models\UserEventModel
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  5/  5)
+App\Models\UserModel
+  Methods:  50.00% ( 4/ 8)   Lines:  36.36% (  4/ 11)
+App\Models\WalletModel
+  Methods:  60.00% ( 3/ 5)   Lines:  60.00% (  3/  5)
+App\Models\WalletTopupModel
+  Methods:  50.00% ( 2/ 4)   Lines:  77.78% (  7/  9)
+App\Models\WalletTransactionModel
+  Methods:  75.00% ( 3/ 4)   Lines:  75.00% (  3/  4)
+App\Models\WalletWithdrawalModel
+  Methods:  33.33% ( 1/ 3)   Lines:  14.29% (  1/  7)
+App\Models\WishListModel
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Providers\AppServiceProvider
+  Methods:  50.00% ( 1/ 2)   Lines:  92.31% ( 12/ 13)
+App\Providers\AuthServiceProvider
+  Methods:   0.00% ( 0/ 1)   Lines:  50.00% (  2/  4)
+App\Providers\BroadcastServiceProvider
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  2/  2)
+App\Providers\EventServiceProvider
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% (  2/  2)
+App\Providers\RouteServiceProvider
+  Methods:   0.00% ( 0/ 1)   Lines:  90.00% (  9/ 10)
+App\Rules\Captcha
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  4/  4)
+App\Services\Analytics\BehaviourReport
+  Methods: 100.00% (16/16)   Lines: 100.00% (212/212)
+App\Services\Analytics\DeadOrders
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 21/ 21)
+App\Services\Analytics\EventAggregator
+  Methods:  90.91% (10/11)   Lines:  99.25% (132/133)
+App\Services\Analytics\GoogleTraffic
+  Methods: 100.00% ( 6/ 6)   Lines: 100.00% ( 17/ 17)
+App\Services\Analytics\Recommender
+  Methods: 100.00% ( 7/ 7)   Lines: 100.00% ( 71/ 71)
+App\Services\Assistant\ChatSignal
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% (  2/  2)
+App\Services\Assistant\ClaudeAnswer
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Services\Assistant\ClaudeClient
+  Methods:  66.67% ( 2/ 3)   Lines:  94.87% ( 37/ 39)
+App\Services\Assistant\ConversationFinder
+  Methods:  87.50% ( 7/ 8)   Lines:  97.87% ( 46/ 47)
+App\Services\Assistant\GuestChatId
+  Methods:  66.67% ( 2/ 3)   Lines:  92.86% ( 13/ 14)
+App\Services\Assistant\IntentRouter
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 14/ 14)
+App\Services\Assistant\KnowledgeBase
+  Methods:  92.31% (12/13)   Lines:  99.02% (101/102)
+App\Services\Assistant\OrderLookup
+  Methods:  54.55% ( 6/11)   Lines:  92.80% (116/125)
+App\Services\Assistant\ProductFacts
+  Methods:  66.67% ( 2/ 3)   Lines:  91.67% ( 22/ 24)
+App\Services\Assistant\ReplyDraft
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% ( 12/ 12)
+App\Services\Assistant\SizeAdvice
+  Methods: 100.00% (11/11)   Lines: 100.00% ( 88/ 88)
+App\Services\Assistant\SupportAssistant
+  Methods:  80.00% (12/15)   Lines:  97.86% (137/140)
+App\Services\Assistant\SupportDesk
+  Methods: 100.00% ( 9/ 9)   Lines: 100.00% (109/109)
+App\Services\Assistant\TextMatch
+  Methods: 100.00% ( 6/ 6)   Lines: 100.00% ( 33/ 33)
+App\Services\Assistant\UnansweredLog
+  Methods:  60.00% ( 3/ 5)   Lines:  94.23% ( 49/ 52)
+App\Services\CartPricingService
+  Methods:  90.91% (10/11)   Lines:  98.70% ( 76/ 77)
+App\Services\CartReminders\AbandonedCart
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% (  3/  3)
+App\Services\CartReminders\AbandonedCarts
+  Methods: 100.00% (11/11)   Lines: 100.00% ( 94/ 94)
+App\Services\CartReminders\CartLines
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 29/ 29)
+App\Services\CartReminders\CartReminderSender
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 35/ 35)
+App\Services\CartReminders\CartRestoration
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 13/ 13)
+App\Services\CartReminders\CartRestorer
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 38/ 38)
+App\Services\CartReminders\OpenCartBoard
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 80/ 80)
+App\Services\CartService
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% ( 23/ 23)
+App\Services\CustomerSegments\CampaignDraft
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 17/ 17)
+App\Services\CustomerSegments\Cashback
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 17/ 17)
+App\Services\CustomerSegments\SegmentCalculator
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 38/ 38)
+App\Services\CustomerSegments\SegmentReport
+  Methods: 100.00% ( 6/ 6)   Lines: 100.00% ( 57/ 57)
+App\Services\DashboardStatisticsService
+  Methods: 100.00% (12/12)   Lines: 100.00% ( 73/ 73)
+App\Services\DataConsent
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 13/ 13)
+App\Services\FootSize
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 11/ 11)
+App\Services\LiveSocket
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 14/ 14)
+App\Services\OneUseCoupons
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 14/ 14)
+App\Services\OrderMailer
+  Methods:   0.00% ( 0/ 1)   Lines:  55.56% (  5/  9)
+App\Services\OrderRevenue
+  Methods:  50.00% ( 3/ 6)   Lines:  92.73% ( 51/ 55)
+App\Services\OrderStock
+  Methods:  83.33% ( 5/ 6)   Lines:  95.83% ( 23/ 24)
+App\Services\PasswordResetLinks
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% (  6/  6)
+App\Services\Payment\GatewayCharge
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 13/ 13)
+App\Services\Payment\MoMoGateway
+  Methods:  75.00% ( 6/ 8)   Lines:  93.02% ( 80/ 86)
+App\Services\Payment\OrderPayments
+  Methods:  78.57% (11/14)   Lines:  97.27% (107/110)
+App\Services\Payment\PaymentCallback
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Services\Payment\PaymentGatewayManager
+  Methods:  50.00% ( 2/ 4)   Lines:  84.62% ( 11/ 13)
+App\Services\Payment\VnPayGateway
+  Methods:  83.33% ( 5/ 6)   Lines:  97.92% ( 47/ 48)
+App\Services\ProductListingFacets
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% ( 29/ 29)
+App\Services\ProductListingFilters
+  Methods: 100.00% (20/20)   Lines: 100.00% (100/100)
+App\Services\Returns\OrderReturns
+  Methods: 100.00% (11/11)   Lines: 100.00% (102/102)
+App\Services\SampleData
+  Methods: 100.00% ( 3/ 3)   Lines: 100.00% ( 30/ 30)
+App\Services\SearchKeyword
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% (  6/  6)
+App\Services\SearchSuggestions
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% ( 62/ 62)
+App\Services\ShippingService
+  Methods:  72.73% ( 8/11)   Lines:  96.67% (116/120)
+App\Services\Shipping\FakeCarrier
+  Methods:  75.00% ( 6/ 8)   Lines:  86.21% ( 25/ 29)
+App\Services\Shipping\GhnCarrier
+  Methods:  81.25% (13/16)   Lines:  93.10% (135/145)
+App\Services\Shipping\GhnStatus
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% (  4/  4)
+App\Services\Shipping\Shipment
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Services\Shipping\ShipmentBooking
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Services\Shipping\ShipmentOrder
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Services\Shipping\ShipmentPulse
+  Methods: 100.00% ( 4/ 4)   Lines: 100.00% (  5/  5)
+App\Services\Shipping\ShipmentSender
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Services\Shipping\ShipmentTracker
+  Methods:  70.00% ( 7/10)   Lines:  96.69% (146/151)
+App\Services\Shipping\ShippingQuote
+  Methods:  66.67% ( 2/ 3)   Lines:  93.75% ( 15/ 16)
+App\Services\ShoeSizeMemory
+  Methods: 100.00% ( 9/ 9)   Lines: 100.00% ( 41/ 41)
+App\Services\ShopSettings
+  Methods: 100.00% (26/26)   Lines: 100.00% ( 86/ 86)
+App\Services\TrashPurge
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% ( 12/ 12)
+App\Services\UserEventLog
+  Methods:  86.67% (13/15)   Lines:  96.55% ( 84/ 87)
+App\Services\Wallet\InsufficientBalance
+  Methods: 100.00% ( 1/ 1)   Lines: 100.00% (  1/  1)
+App\Services\Wallet\WalletService
+  Methods:  54.55% ( 6/11)   Lines:  93.98% (125/133)
+App\Services\Wallet\WalletSignature
+  Methods:  87.50% ( 7/ 8)   Lines:  96.97% ( 32/ 33)
+App\Services\Wallet\WalletTampered
+  Methods: 100.00% ( 2/ 2)   Lines: 100.00% (  7/  7)
+App\Services\Wallet\WalletTopups
+  Methods:  50.00% ( 3/ 6)   Lines:  94.55% ( 52/ 55)
+App\Services\Wallet\WalletWithdrawals
+  Methods: 100.00% ( 5/ 5)   Lines: 100.00% ( 48/ 48)
