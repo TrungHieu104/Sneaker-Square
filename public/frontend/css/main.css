@@ -10086,6 +10086,10 @@ input[type=number]::-webkit-outer-spin-button {
     /* width: 283px; */
 }
 
+.product-list__relate .product-relate_item .item__product .img_product-relate img {
+    object-fit: cover;
+}
+
 .accordion-flush .accordion-item .accordion-button,
 .accordion-flush .accordion-item .accordion-button.collapsed {
     border-radius: 0;
