@@ -14,6 +14,9 @@ class CategoryModel extends Model
     use HasFactory;
     use SoftDeletes;
 
+    // The parent of the socks, laces and cleaners categories.
+    public const ACCESSORIES = 6;
+
     protected $table = 'category';
 
     protected $primaryKey = 'cate_id';
