@@ -25,10 +25,25 @@ class Recommender
 
     public const RECENT = 'recent';
 
-    // How a click on a recommendation names its block in the product URL.
-    public const URL_SOURCES = ['goi-y' => self::SIMILAR, 'da-xem' => self::RECENT];
+    // The home page block, built by HomeRecommender.
+    public const HOME_PERSONAL = 'home_personal';
 
-    public const LABELS = [self::SIMILAR => 'Gợi ý tương tự', self::RECENT => 'Đã xem gần đây'];
+    public const HOME_POPULAR = 'home_popular';
+
+    // How a click on a recommendation names its block in the product URL.
+    public const URL_SOURCES = [
+        'goi-y' => self::SIMILAR,
+        'da-xem' => self::RECENT,
+        'tc-goi-y' => self::HOME_PERSONAL,
+        'tc-pho-bien' => self::HOME_POPULAR,
+    ];
+
+    public const LABELS = [
+        self::SIMILAR => 'Gợi ý tương tự',
+        self::RECENT => 'Đã xem gần đây',
+        self::HOME_PERSONAL => 'Trang chủ: theo hành vi',
+        self::HOME_POPULAR => 'Trang chủ: phổ biến',
+    ];
 
     private const LIMIT = 5;
 

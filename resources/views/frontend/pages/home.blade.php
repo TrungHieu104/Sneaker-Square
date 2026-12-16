@@ -73,6 +73,18 @@
         </section>
         <!-- end features Area -->
 
+        {{-- Filled after load by HomeRecommendationController: the block is this shopper's own. --}}
+        <div id="home-picks" data-url="{{ route('home.recommendations') }}"></div>
+        <template id="home-picks-loading">
+            <section class="home-picks section_gap pt-0">
+                <div class="container-fluid px-5">
+                    <div class="home-picks__skeleton" aria-busy="true" aria-label="Đang tải gợi ý">
+                        <div></div><div></div><div></div><div></div>
+                    </div>
+                </div>
+            </section>
+        </template>
+
         <!-- start product Area -->
         <section class="section_gap pt-0">
             <!-- single product slide -->
@@ -409,3 +421,19 @@
         <!-- Start blog -->
     </div>
 @endsection
+
+@push('script-access')
+    <script>
+        (function () {
+            const box = document.getElementById('home-picks');
+            box.append(document.getElementById('home-picks-loading').content.cloneNode(true));
+
+            fetch(box.dataset.url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+                .then((response) => (response.status === 200 ? response.text() : ''))
+                .catch(() => '')
+                .then((html) => {
+                    box.innerHTML = html;
+                });
+        })();
+    </script>
+@endpush

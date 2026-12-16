@@ -43,6 +43,7 @@ use App\Http\Controllers\Frontend\DeliveryInfoController;
 use App\Http\Controllers\Frontend\EventBeaconController;
 use App\Http\Controllers\Frontend\FootMeasureController;
 use App\Http\Controllers\Frontend\HomeController;
+use App\Http\Controllers\Frontend\HomeRecommendationController;
 use App\Http\Controllers\Frontend\OrderPaymentController;
 use App\Http\Controllers\Frontend\PaymentCallbackController;
 use App\Http\Controllers\Frontend\ProductController;
@@ -105,6 +106,7 @@ Route::group(['middleware' => 'web'], function () {
     Route::get('/bang-quy-doi-size', [SizeChartController::class, 'index'])->name('size.chart');
     Route::get('/co-chan-cua-toi', [FootMeasureController::class, 'show'])->name('foot.show')->middleware('doNotCacheResponse');
     Route::get('/goi-y/{pro_slug}', [RecommendationController::class, 'show'])->name('product.recommendations')->middleware('doNotCacheResponse');
+    Route::get('/goi-y-cho-ban', [HomeRecommendationController::class, 'show'])->name('home.recommendations')->middleware('doNotCacheResponse');
     Route::post('/co-chan-cua-toi', [FootMeasureController::class, 'store'])->name('foot.store');
     Route::post('/binh-luan/{pro_id}', [CommentController::class, 'store'])->name('comments.store');
     Route::post('/su-kien', [EventBeaconController::class, 'store'])->name('events.beacon')->middleware('throttle:120,1');
