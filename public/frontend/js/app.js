@@ -83,5 +83,5 @@ $(document).ready(function () {
             }
         ]
     });
-    initProductStrip('.product-relate_item');
+    initProductStrip('.product-relate_item:not(.home-picks__grid)');
 })
