@@ -124,7 +124,6 @@ return [
         'url' => env('OLLAMA_URL'),
         'model' => env('OLLAMA_MODEL') ?: 'qwen3:8b',
         'key' => env('OLLAMA_API_KEY'),
-        'api_mode' => env('OLLAMA_API_MODE', 'native'),
     ],
     'vnpay' => [
         'url' => env('VNPAY_URL', 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html'),

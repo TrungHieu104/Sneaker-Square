@@ -19,11 +19,6 @@ class OllamaClient
     // short enough that a Claude timeout followed by this still fits the job's 75s.
     private const TIMEOUT_SECONDS = 25;
 
-    // 9Router's OpenAI-compatible Ollama route can take about 40s to prefill
-    // the shop's full 16K prompt, even after the model itself has been warmed.
-    // Claude's 20s timeout plus this still fits the answer job's 75s budget.
-    private const ROUTER_TIMEOUT_SECONDS = 50;
-
     private const CONNECT_TIMEOUT_SECONDS = 3;
 
     // Reading the whole prompt with nothing cached took 40 to 50s on the shop's machine.
@@ -60,44 +55,18 @@ class OllamaClient
             throw new AssistantUnavailable('OLLAMA_URL is not set.');
         }
 
-        $viaRouter = $this->throughRouter();
-        $payload = $this->chat($system, $user);
+        $payload = $this->chat($system, $user) + ['format' => $schema];
+        // A reply of four sentences is far below this; past it the model is
+        // rambling and would only run into the timeout.
+        $payload['options']['num_predict'] = self::MAX_ANSWER_TOKENS;
 
-        if ($viaRouter) {
-            $payload['response_format'] = [
-                'type' => 'json_schema',
-                'json_schema' => ['name' => 'assistant_reply', 'strict' => true, 'schema' => $schema],
-            ];
-            $payload['max_tokens'] = self::MAX_ANSWER_TOKENS;
-        } else {
-            $payload['format'] = $schema;
-            // A reply of four sentences is far below this; past it the model is
-            // rambling and would only run into the timeout.
-            $payload['options']['num_predict'] = self::MAX_ANSWER_TOKENS;
+        $body = $this->post($payload, self::TIMEOUT_SECONDS);
+
+        if (($body['done_reason'] ?? '') !== 'stop') {
+            throw new AssistantUnavailable('Ollama stopped early: '.($body['done_reason'] ?? 'unknown').'.');
         }
 
-        $body = $this->post($payload, $viaRouter ? self::ROUTER_TIMEOUT_SECONDS : self::TIMEOUT_SECONDS, $viaRouter);
-
-        $finishReason = $viaRouter
-            ? ($body['choices'][0]['finish_reason'] ?? '')
-            : ($body['done_reason'] ?? '');
-
-        if ($finishReason !== 'stop') {
-            throw new AssistantUnavailable('Ollama stopped early: '.$finishReason.'.');
-        }
-
-        $content = $viaRouter
-            ? ($body['choices'][0]['message']['content'] ?? '')
-            : ($body['message']['content'] ?? '');
-
-        if ($viaRouter && is_string($content)) {
-            // Ollama/9Router may put Qwen's reasoning in the visible content
-            // field instead of the OpenAI reasoning_content field. Keep only
-            // the answer text before decoding its required JSON payload.
-            $content = preg_replace('/<think\b[^>]*>.*?<\/think\s*>/is', '', $content) ?? $content;
-        }
-
-        $answer = json_decode((string) $content, true);
+        $answer = json_decode((string) ($body['message']['content'] ?? ''), true);
 
         if (! is_array($answer)) {
             throw new AssistantUnavailable('Ollama returned no JSON answer.');
@@ -106,8 +75,8 @@ class OllamaClient
         return new ModelAnswer(
             $answer,
             'ollama/'.($body['model'] ?? $this->model()),
-            (int) ($viaRouter ? ($body['usage']['prompt_tokens'] ?? 0) : ($body['prompt_eval_count'] ?? 0)),
-            (int) ($viaRouter ? ($body['usage']['completion_tokens'] ?? 0) : ($body['eval_count'] ?? 0)),
+            (int) ($body['prompt_eval_count'] ?? 0),
+            (int) ($body['eval_count'] ?? 0),
             0,
             0,
         );
@@ -125,16 +94,10 @@ class OllamaClient
             throw new AssistantUnavailable('OLLAMA_URL is not set.');
         }
 
-        $viaRouter = $this->throughRouter();
         $payload = $this->chat($system, 'Xin chào');
+        $payload['options']['num_predict'] = 1;
 
-        if ($viaRouter) {
-            $payload['max_tokens'] = 1;
-        } else {
-            $payload['options']['num_predict'] = 1;
-        }
-
-        $this->post($payload, self::WARM_TIMEOUT_SECONDS, $viaRouter);
+        $this->post($payload, self::WARM_TIMEOUT_SECONDS);
     }
 
     /**
@@ -144,26 +107,16 @@ class OllamaClient
      */
     private function chat(string $system, string $user): array
     {
-        $payload = [
+        return [
             'model' => $this->model(),
             'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]],
             'stream' => false,
-            'temperature' => 0,
-        ];
-
-        if (! $this->throughRouter()) {
             // Thinking first takes the answer past the timeout and adds nothing to reading looked-up facts.
-            $payload['think'] = false;
+            'think' => false,
             // Unloading would make the next customer wait for the model to load and read the whole prompt again.
-            $payload['keep_alive'] = -1;
-            $payload['options'] = ['num_ctx' => self::CONTEXT_TOKENS, 'temperature' => 0];
-        } else {
-            // 9Router's Ollama model catalog supports the OpenAI "none" effort
-            // even when its dashboard only offers Auto/Low/Medium/High.
-            $payload['reasoning_effort'] = 'none';
-        }
-
-        return $payload;
+            'keep_alive' => -1,
+            'options' => ['num_ctx' => self::CONTEXT_TOKENS, 'temperature' => 0],
+        ];
     }
 
     /**
@@ -172,7 +125,7 @@ class OllamaClient
      *
      * @throws AssistantUnavailable
      */
-    private function post(array $payload, int $timeout, bool $viaRouter = false): array
+    private function post(array $payload, int $timeout): array
     {
         $headers = ['Content-Type' => 'application/json'];
         $key = (string) config('services.ollama.key');
@@ -188,7 +141,7 @@ class OllamaClient
         ]);
 
         try {
-            $response = $http->sendRequest(new Request('POST', $this->endpoint($viaRouter), $headers, (string) json_encode($payload)));
+            $response = $http->sendRequest(new Request('POST', $this->url().'/api/chat', $headers, (string) json_encode($payload)));
         } catch (ClientExceptionInterface|GuzzleException $e) {
             throw new AssistantUnavailable('Ollama did not answer: '.$e->getMessage(), 0, $e);
         }
@@ -203,21 +156,5 @@ class OllamaClient
     private function url(): string
     {
         return rtrim((string) config('services.ollama.url'), '/');
-    }
-
-    private function throughRouter(): bool
-    {
-        return config('services.ollama.api_mode') === '9router';
-    }
-
-    private function endpoint(bool $viaRouter): string
-    {
-        if (! $viaRouter) {
-            return $this->url().'/api/chat';
-        }
-
-        $url = $this->url();
-
-        return (str_ends_with($url, '/v1') ? $url : $url.'/v1').'/chat/completions';
     }
 }
