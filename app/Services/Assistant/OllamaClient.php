@@ -89,6 +89,14 @@ class OllamaClient
         $content = $viaRouter
             ? ($body['choices'][0]['message']['content'] ?? '')
             : ($body['message']['content'] ?? '');
+
+        if ($viaRouter && is_string($content)) {
+            // Ollama/9Router may put Qwen's reasoning in the visible content
+            // field instead of the OpenAI reasoning_content field. Keep only
+            // the answer text before decoding its required JSON payload.
+            $content = preg_replace('/<think\b[^>]*>.*?<\/think\s*>/is', '', $content) ?? $content;
+        }
+
         $answer = json_decode((string) $content, true);
 
         if (! is_array($answer)) {

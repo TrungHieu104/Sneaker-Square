@@ -167,7 +167,7 @@ class OllamaAssistantTest extends TestCase
         $answer = ['reply' => 'Qwen trả lời qua router.', 'answered' => true, 'handoff' => false, 'sources' => []];
         $handler = new MockHandler([new Response(200, ['Content-Type' => 'application/json'], (string) json_encode([
             'model' => 'ollama-local/qwen3:8b',
-            'choices' => [['message' => ['content' => json_encode($answer)], 'finish_reason' => 'stop']],
+            'choices' => [['message' => ['content' => "<think>reasoning text</think>\n".json_encode($answer)], 'finish_reason' => 'stop']],
             'usage' => ['prompt_tokens' => 123, 'completion_tokens' => 12],
         ]))]);
         $history = [];
