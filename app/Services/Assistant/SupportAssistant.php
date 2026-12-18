@@ -14,10 +14,10 @@ use Illuminate\Support\Str;
 
 /**
  * Answers one customer question: sort it by rules, query the shop's own data
- * for this customer, and hand that data to Claude to read and word. Claude
- * also says when it cannot answer from the data and when the customer needs
- * a person; Laravel acts on both. The model never queries, decides or
- * touches money.
+ * for this customer, and hand that data to the model (Claude, or Ollama) to
+ * read and word. The model also says when it cannot answer from the data and
+ * when the customer needs a person; Laravel acts on both. It never queries,
+ * decides or touches money.
  */
 class SupportAssistant
 {
@@ -25,7 +25,7 @@ class SupportAssistant
 
     private const MAX_ANSWER_LENGTH = 900;
 
-    // Set in a bot message's meta whenever Claude was asked: what it was shown and what the call used.
+    // Set in a bot message's meta whenever the model was asked: what it was shown and what the call used.
     public const TRACE = 'trace';
 
     private const RULES = "Bạn là trợ lý chăm sóc khách hàng của shop giày Sneaker Square.\n"
@@ -40,13 +40,21 @@ class SupportAssistant
         ."reply: trả lời bằng ngôn ngữ khách dùng. Với tiếng Việt, xưng \"mình\" và gọi khách là \"bạn\". Tối đa 4 câu, không markdown, không gạch đầu dòng.\n"
         .'Không hứa huỷ đơn, hoàn tiền, đổi giá hay tặng mã: những việc đó do nhân viên làm.';
 
+    // The open model on Ollama misses what Claude reads between the lines of
+    // RULES. The size example is not one of the eval's questions on purpose.
+    private const OLLAMA_RULES = "QUY ĐỊNH BẮT BUỘC, ĐỌC TRƯỚC:\n"
+        ."- Câu hỏi về chính trợ lý hoặc về shop (bạn là ai, shop ở đâu, liên hệ shop thế nào) là câu trả lời được: answered true.\n"
+        ."- Câu hỏi không liên quan tới giày, sản phẩm, đơn hàng, giao hàng, thanh toán, đổi trả, tài khoản hay ví SPay của shop (ví dụ viết code, thời tiết, bài tập, kiến thức chung): answered false, reply để trống, kể cả khi bạn biết câu trả lời.\n"
+        ."- Khách hỏi số điện thoại, cách liên hệ shop, hoặc nói gọi không được: đưa Hotline và Email ghi ở Quy định hiện hành, handoff false.\n"
+        .'- Dò size theo bảng quy đổi: đổi chiều dài bàn chân ra mm (1 cm = 10 mm), rồi chọn size nhỏ nhất có "bàn chân dài đến" lớn hơn hoặc bằng chiều dài đó. Ví dụ chân 250 mm: size 39 chỉ đến 245 mm là chưa đủ, size 40 đến 251 mm là đủ, nên đi size 40.';
+
     public function __construct(
         private readonly IntentRouter $router,
         private readonly OrderLookup $orders,
         private readonly SizeAdvice $sizes,
         private readonly ProductFacts $products,
         private readonly KnowledgeBase $knowledge,
-        private readonly ClaudeClient $claude,
+        private readonly AssistantModel $models,
         private readonly UnansweredLog $unanswered,
         private readonly ShopSettings $settings,
         private readonly HandOffToStaffAction $handOff,
@@ -97,6 +105,17 @@ class SupportAssistant
         }
 
         return ['intent' => $draft->intent, 'fixed' => null] + $this->consult($draft, $question, $model);
+    }
+
+    /**
+     * Has Ollama read the system text the answers share, so the next question
+     * is not the one that waits for it.
+     *
+     * @throws AssistantUnavailable
+     */
+    public function warmOllama(): void
+    {
+        $this->models->warmOllama($this->system($this->knowledge->shared()), self::OLLAMA_RULES);
     }
 
     /**
@@ -186,7 +205,7 @@ class SupportAssistant
     {
         ['answer' => $answer, 'trace' => $trace] = $this->consult($draft, $asked->body);
 
-        // Claude takes seconds; the customer may have asked for a person, or staff answered, meanwhile.
+        // The model takes seconds; the customer may have asked for a person, or staff answered, meanwhile.
         if ($conversation->refresh()->isWithStaff()) {
             return;
         }
@@ -225,11 +244,11 @@ class SupportAssistant
     }
 
     /**
-     * Asks Claude without saving anything. The trace keeps what it was shown
+     * Asks the model without saving anything. The trace keeps what it was shown
      * and what the call used, so a wrong answer can be traced to the data,
      * the rules or the model.
      *
-     * @return array{answer: ?array<string, mixed>, trace: array{model: string, facts: array<int, string>, knowledge: array<int, string>, ms: int, input_tokens?: int, output_tokens?: int, cache_read_tokens?: int, cache_write_tokens?: int, error?: string}}
+     * @return array{answer: ?array<string, mixed>, trace: array{model: string, facts: array<int, string>, knowledge: array<int, string>, ms: int, input_tokens?: int, output_tokens?: int, cache_read_tokens?: int, cache_write_tokens?: int, fallback_from?: string, error?: string}}
      */
     private function consult(ReplyDraft $draft, string $question, ?string $model = null): array
     {
@@ -245,11 +264,12 @@ class SupportAssistant
         $started = hrtime(true);
 
         try {
-            $answer = $this->claude->ask(
+            $answer = $this->models->ask(
                 $this->system($shared),
                 $facts."CÂU HỎI CỦA KHÁCH:\n".TextMatch::withoutContacts($question),
                 $this->schema(),
                 model: $model,
+                ollamaRules: self::OLLAMA_RULES,
             );
             $trace = array_merge($trace, [
                 'model' => $answer->model,
@@ -257,7 +277,7 @@ class SupportAssistant
                 'output_tokens' => $answer->outputTokens,
                 'cache_read_tokens' => $answer->cacheReadTokens,
                 'cache_write_tokens' => $answer->cacheWriteTokens,
-            ]);
+            ], $answer->fallbackReason === null ? [] : ['fallback_from' => $answer->fallbackReason]);
         } catch (AssistantUnavailable $e) {
             report($e);
             $answer = null;

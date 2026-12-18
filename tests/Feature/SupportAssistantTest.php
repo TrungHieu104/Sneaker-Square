@@ -252,6 +252,48 @@ class SupportAssistantTest extends TestCase
         $this->assertSame(['reply', 'answered', 'handoff', 'sources', 'topic'], $request['output_config']['format']['schema']['required']);
     }
 
+    public function test_mac_dinh_goi_thang_api_cua_anthropic(): void
+    {
+        $this->fakeClaude();
+
+        $this->asVisitor()->ask('Thanh toán MoMo được không?')->assertOk();
+
+        $this->assertSame('https://api.anthropic.com/v1/messages', $this->claudeUrl);
+    }
+
+    public function test_qua_cong_trung_gian_thi_goi_dung_dia_chi_va_them_tien_to_vao_model_admin_chon(): void
+    {
+        $this->fakeClaude();
+        config(['services.anthropic.url' => 'https://gateway.test', 'services.anthropic.model_prefix' => 'cc/']);
+        app(ShopSettings::class)->setAssistantModel('claude-sonnet-5-5');
+
+        $this->asVisitor()->ask('Thanh toán MoMo được không?')->assertOk();
+
+        $this->assertSame('https://gateway.test/v1/messages', $this->claudeUrl);
+        $this->assertSame('cc/claude-sonnet-5-5', $this->claudeRequests[0]['model']);
+    }
+
+    public function test_qua_cong_trung_gian_thi_ghi_schema_vao_prompt_va_doc_duoc_json_boc_trong_chu(): void
+    {
+        $this->fakeClaude('Có, shop nhận MoMo.');
+        config(['services.anthropic.url' => 'https://gateway.test']);
+        $this->claudeAroundJson = ["Đây là câu trả lời:\n```json\n", "\n```"];
+
+        $reply = $this->lastBot($this->asVisitor()->ask('Thanh toán MoMo được không?')->assertOk());
+
+        $this->assertSame('Có, shop nhận MoMo.', $reply['body']);
+        $this->assertStringContainsString('"required":["reply","answered","handoff","sources","topic"]', $this->claudeRequests[0]['system'][0]['text']);
+    }
+
+    public function test_goi_thang_anthropic_thi_khong_chen_schema_vao_prompt(): void
+    {
+        $this->fakeClaude();
+
+        $this->asVisitor()->ask('Thanh toán MoMo được không?')->assertOk();
+
+        $this->assertStringNotContainsString('JSON schema', $this->claudeRequests[0]['system'][0]['text']);
+    }
+
     public function test_claude_khong_goi_duoc_thi_bao_ban_va_khong_ghi_vao_chua_tra_loi_duoc(): void
     {
         $this->claudeDown();

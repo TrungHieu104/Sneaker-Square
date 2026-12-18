@@ -6,6 +6,7 @@
 
 @section('content')
     @php
+        use App\Services\Assistant\AssistantModel;
         use App\Services\ShopSettings;
 
         $quanLyDon = auth()->user()->can('Quản trị Đơn hàng');
@@ -157,17 +158,45 @@
                                     <button type="submit" class="btn btn-success px-5">Lưu</button>
                                 </div>
                             </div>
-                            @unless ($assistantReady)
+                            @if ($assistantModel === ShopSettings::OLLAMA && ! $ollamaReady)
                                 <div class="alert alert-warning">
-                                    Chưa có ANTHROPIC_API_KEY trong file .env nên trợ lý đang báo bận và mời khách gặp nhân viên.
+                                    Chưa có OLLAMA_URL trong file .env nên trợ lý đang báo bận và mời khách gặp nhân viên.
                                 </div>
-                            @endunless
+                            @elseif ($assistantModel !== ShopSettings::OLLAMA && ! $claudeReady)
+                                <div class="alert {{ $ollamaReady ? 'alert-info' : 'alert-warning' }}">
+                                    @if ($ollamaReady)
+                                        Chưa có ANTHROPIC_API_KEY trong file .env nên Ollama ({{ $ollamaModel }}) đang trả lời mọi câu hỏi.
+                                    @else
+                                        Chưa có ANTHROPIC_API_KEY trong file .env nên trợ lý đang báo bận và mời khách gặp nhân viên.
+                                    @endif
+                                </div>
+                            @endif
+                            <p class="mb-3 d-flex align-items-center gap-2" id="assistant-route">
+                                <span class="fw-semibold">Đang trả lời khách:</span>
+                                @switch($assistantRoute)
+                                    @case(AssistantModel::VIA_ANTHROPIC)
+                                        <span class="badge bg-label-success">Direct</span>
+                                        <small class="text-muted">{{ $claudeModel }}</small>
+                                    @break
+                                    @case(AssistantModel::VIA_GATEWAY)
+                                        <span class="badge bg-label-warning">Proxy</span>
+                                        <small class="text-muted">{{ $claudeModel }} · {{ $gatewayHost }}</small>
+                                    @break
+                                    @case(AssistantModel::VIA_OLLAMA)
+                                        <span class="badge bg-label-primary">Self-hosted</span>
+                                        <small class="text-muted">{{ $ollamaModel }}</small>
+                                    @break
+                                    @default
+                                        <span class="badge bg-label-secondary">Offline</span>
+                                        <small class="text-muted">trợ lý đang báo bận</small>
+                                @endswitch
+                            </p>
                             <div class="row">
                                 <div class="col-lg-6 mb-3">
                                     <label for="assistant-model" class="form-label">
-                                        Model Claude
+                                        Model trả lời khách
                                         <i class="bx bx-help-circle text-muted" tabindex="0" role="button" aria-label="Chọn model nào" data-bs-toggle="tooltip"
-                                            title="Model lớn hơn hiểu câu hỏi khó, viết tắt hay sai chính tả tốt hơn và trả lời tự nhiên hơn, đổi lại chậm hơn và tốn phí hơn."></i>
+                                            title="Model lớn hơn hiểu câu hỏi khó, viết tắt hay sai chính tả tốt hơn và trả lời tự nhiên hơn, đổi lại chậm hơn và tốn phí hơn. Khi chọn Claude mà Claude lỗi, Ollama trả lời thay nếu đã cấu hình OLLAMA_URL."></i>
                                     </label>
                                     <select class="form-select" id="assistant-model" name="assistant_model">
                                         @foreach (ShopSettings::ASSISTANT_MODELS as $model => $moTa)
@@ -177,6 +206,13 @@
                                     @error('assistant_model')
                                         <small class="text-danger fst-italic">{{ $message }}</small>
                                     @enderror
+                                    <small class="text-muted d-block mt-1">
+                                        @if ($ollamaReady)
+                                            Ollama: {{ $ollamaModel }}, dự phòng khi Claude lỗi.
+                                        @else
+                                            Chưa cấu hình Ollama (OLLAMA_URL) nên không có dự phòng khi Claude lỗi.
+                                        @endif
+                                    </small>
                                 </div>
                                 <div class="col-lg-6 mb-3">
                                     <label for="idle-close-hours" class="form-label">

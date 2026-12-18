@@ -10,6 +10,7 @@ use App\Http\Requests\Backend\SegmentOfferSettingRequest;
 use App\Http\Requests\Backend\ShopInfoRequest;
 use App\Http\Requests\Backend\ShopSettingRequest;
 use App\Http\Requests\Backend\SocialLoginSettingRequest;
+use App\Services\Assistant\AssistantModel;
 use App\Services\ShopSettings;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,7 +29,7 @@ class ShopSettingController extends Controller
         ViewFacade::share('keyword', $request->input('keyword'));
     }
 
-    public function edit(ShopSettings $settings): View
+    public function edit(ShopSettings $settings, AssistantModel $models): View
     {
         return view('backend.pages.setting.setting_edit', [
             'autoCompleteDays' => $settings->autoCompleteDays(),
@@ -37,7 +38,12 @@ class ShopSettingController extends Controller
             'shopInfo' => $settings->shopInfo(),
             'assistantModel' => $settings->assistantModel(),
             'assistantIdleHours' => $settings->assistantIdleHours(),
-            'assistantReady' => filled(config('services.anthropic.key')),
+            'claudeReady' => filled(config('services.anthropic.key')),
+            'ollamaReady' => $models->ollamaReady(),
+            'ollamaModel' => $models->ollamaModel(),
+            'assistantRoute' => $models->route(),
+            'claudeModel' => $models->claudeModel(),
+            'gatewayHost' => $models->gatewayHost(),
             'cartReminder' => $settings->cartReminder(),
             'cashbackEnabled' => $settings->segmentCashbackEnabled(),
             'segmentOffers' => collect(CustomerSegment::cases())->mapWithKeys(fn (CustomerSegment $segment) => [$segment->value => $settings->segmentOffer($segment)])->all(),

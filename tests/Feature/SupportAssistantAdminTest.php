@@ -287,7 +287,7 @@ class SupportAssistantAdminTest extends TestCase
             ->assertSee('name="assistant_model"', false)
             ->assertSee('Chưa có ANTHROPIC_API_KEY')
             // What a bigger model buys sits behind the help icon, not under the field.
-            ->assertSeeInOrder(['Model Claude', 'data-bs-toggle="tooltip"', 'Model lớn hơn hiểu câu hỏi khó'], false)
+            ->assertSeeInOrder(['Model trả lời khách', 'data-bs-toggle="tooltip"', 'Model lớn hơn hiểu câu hỏi khó'], false)
             ->assertDontSee('model chỉ đọc rồi trả lời');
 
         $this->actingAs($admin)->put(route('setting.update_assistant'), ['assistant_model' => 'claude-opus-5-5', 'idle_close_hours' => 24])

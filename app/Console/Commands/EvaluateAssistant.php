@@ -2,15 +2,16 @@
 
 namespace App\Console\Commands;
 
+use App\Services\Assistant\OllamaClient;
 use App\Services\Assistant\SupportAssistant;
 use App\Services\ShopSettings;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 
 /**
- * Asks the real Claude model a set of sample questions and checks each answer
- * against what is expected, so a model is tried before it is chosen in the
- * settings. Every case is a paid API call; nothing is saved.
+ * Asks the real model (Claude, or Ollama) a set of sample questions and checks
+ * each answer against what is expected, so a model is tried before it is chosen
+ * in the settings. Every Claude case is a paid API call; nothing is saved.
  */
 class EvaluateAssistant extends Command
 {
@@ -18,13 +19,13 @@ class EvaluateAssistant extends Command
         {--model= : Model cần thử, mặc định là model đang chọn ở trang Cấu hình}
         {--cases=tests/Evals/assistant.php : File bộ câu hỏi mẫu}';
 
-    protected $description = 'Chạy bộ câu hỏi mẫu với Claude thật (tốn phí API) và báo câu nào trả lời sai';
+    protected $description = 'Chạy bộ câu hỏi mẫu với model thật (Claude tốn phí API, Ollama miễn phí) và báo câu nào trả lời sai';
 
     private const PASS = 'Đạt';
 
     private const FAIL = 'Không đạt';
 
-    public function handle(SupportAssistant $assistant, ShopSettings $settings): int
+    public function handle(SupportAssistant $assistant, ShopSettings $settings, OllamaClient $ollama): int
     {
         $model = (string) ($this->option('model') ?: $settings->assistantModel());
 
@@ -34,8 +35,10 @@ class EvaluateAssistant extends Command
             return self::FAILURE;
         }
 
-        if ((string) config('services.anthropic.key') === '') {
-            $this->error('Chưa có ANTHROPIC_API_KEY trong .env.');
+        $missing = $this->missingSetting($model, $ollama);
+
+        if ($missing !== null) {
+            $this->error('Chưa có '.$missing.' trong .env.');
 
             return self::FAILURE;
         }
@@ -51,9 +54,18 @@ class EvaluateAssistant extends Command
 
         /** @var array<int, array<string, mixed>> $cases */
         $cases = require $path;
-        $this->line('Chạy '.count($cases).' câu hỏi với '.$model.'.');
+        $this->line('Chạy '.count($cases).' câu hỏi với '.($model === ShopSettings::OLLAMA ? 'ollama/'.$ollama->model() : $model).'.');
 
         return $this->evaluate($assistant, $settings, $model, $cases);
+    }
+
+    private function missingSetting(string $model, OllamaClient $ollama): ?string
+    {
+        if ($model === ShopSettings::OLLAMA) {
+            return $ollama->configured() ? null : 'OLLAMA_URL';
+        }
+
+        return (string) config('services.anthropic.key') === '' ? 'ANTHROPIC_API_KEY' : null;
     }
 
     /**
@@ -99,7 +111,7 @@ class EvaluateAssistant extends Command
     private function problems(array $case, array $result, array $fill): array
     {
         if (isset($result['trace']['error'])) {
-            return ['Claude không trả lời: '.$result['trace']['error']];
+            return ['Model không trả lời: '.$result['trace']['error']];
         }
 
         $answer = $result['answer'];

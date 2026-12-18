@@ -38,5 +38,9 @@
         <env name="BROADCAST_DRIVER" value="null"/>
         <!-- Tests never reach the paid Claude API; AssistantFixtures fakes it per test. -->
         <env name="ANTHROPIC_API_KEY" value=""/>
+        <env name="ANTHROPIC_BASE_URL" value=""/>
+        <env name="ANTHROPIC_MODEL_PREFIX" value=""/>
+        <!-- Nor a local Ollama, which would answer every test that takes Claude down. -->
+        <env name="OLLAMA_URL" value=""/>
     </php>
 </phpunit>
