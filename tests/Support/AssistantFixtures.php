@@ -13,6 +13,7 @@ use App\Models\PageModel;
 use App\Models\UserModel;
 use App\Services\Assistant\ClaudeClient;
 use App\Services\Assistant\GuestChatId;
+use App\Services\Assistant\OllamaClient;
 use App\Services\ShopSettings;
 use GuzzleHttp\Client as Guzzle;
 use GuzzleHttp\Handler\MockHandler;
@@ -22,8 +23,8 @@ use Illuminate\Support\Str;
 use Psr\Http\Message\RequestInterface;
 
 /**
- * A stand-in for the Claude API at the HTTP layer, so the request the SDK
- * really builds is what the tests read. The test decides the JSON answer.
+ * Stand-ins for the Claude API and Ollama at the HTTP layer, so the request
+ * really built is what the tests read. The test decides the JSON answer.
  */
 trait AssistantFixtures
 {
@@ -34,6 +35,14 @@ trait AssistantFixtures
 
     /** @var array<int, array<string, mixed>> request bodies, oldest first */
     private array $claudeRequests = [];
+
+    private string $claudeUrl = '';
+
+    /** @var array{0: string, 1: string} text Claude writes before and after its JSON */
+    private array $claudeAroundJson = ['', ''];
+
+    /** @var array<int, RequestInterface> oldest first */
+    private array $ollamaRequests = [];
 
     /**
      * A string is a confident answer; an array is merged over one, so
@@ -64,10 +73,60 @@ trait AssistantFixtures
         config(['services.anthropic.key' => '']);
     }
 
+    /**
+     * Ollama at the HTTP layer, as fakeClaude() is for Claude. A Response
+     * stands for what the server sends back as it is, e.g. a broken answer.
+     *
+     * @param  string|array<string, mixed>|Response  $reply
+     */
+    private function fakeOllama(string|array|Response $reply = 'Câu trả lời của Ollama.', string $key = ''): void
+    {
+        config(['services.ollama.url' => 'http://ollama.test', 'services.ollama.model' => 'qwen3:8b', 'services.ollama.key' => $key]);
+
+        $handler = new MockHandler;
+        $handler->append(...array_fill(0, 20, function (RequestInterface $request) use ($reply) {
+            $this->ollamaRequests[] = $request;
+
+            return $reply instanceof Response ? $reply : $this->ollamaResponse($reply);
+        }));
+
+        $this->app->instance(OllamaClient::class, new OllamaClient(new Guzzle(['handler' => HandlerStack::create($handler)])));
+    }
+
+    /**
+     * @param  string|array<string, mixed>  $reply
+     */
+    private function ollamaResponse(string|array $reply): Response
+    {
+        $answer = is_string($reply)
+            ? ['reply' => $reply, 'answered' => true, 'handoff' => false, 'sources' => []]
+            : $reply + ['reply' => '', 'answered' => true, 'handoff' => false, 'sources' => []];
+
+        return new Response(200, ['Content-Type' => 'application/json'], (string) json_encode([
+            'model' => 'qwen3:8b',
+            'message' => ['role' => 'assistant', 'content' => json_encode($answer)],
+            'done' => true,
+            'done_reason' => 'stop',
+            'prompt_eval_count' => 20,
+            'eval_count' => 5,
+        ]));
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function lastOllamaBody(): array
+    {
+        $request = end($this->ollamaRequests);
+
+        return $request === false ? [] : (array) json_decode((string) $request->getBody(), true);
+    }
+
     private function claudeResponse(RequestInterface $request): Response
     {
         $body = (array) json_decode((string) $request->getBody(), true);
         $this->claudeRequests[] = $body;
+        $this->claudeUrl = (string) $request->getUri();
         $reply = is_callable($this->claudeReply) ? ($this->claudeReply)($body) : $this->claudeReply;
         $answer = is_string($reply)
             ? ['reply' => $reply, 'answered' => true, 'handoff' => false, 'sources' => []]
@@ -78,7 +137,7 @@ trait AssistantFixtures
             'type' => 'message',
             'role' => 'assistant',
             'model' => $body['model'] ?? '',
-            'content' => [['type' => 'text', 'text' => json_encode($answer)]],
+            'content' => [['type' => 'text', 'text' => $this->claudeAroundJson[0].json_encode($answer).$this->claudeAroundJson[1]]],
             'stop_reason' => 'end_turn',
             'stop_sequence' => null,
             'usage' => ['input_tokens' => 10, 'output_tokens' => 10],

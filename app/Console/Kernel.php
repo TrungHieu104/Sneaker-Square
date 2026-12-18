@@ -26,6 +26,10 @@ class Kernel extends ConsoleKernel
         $schedule->command('customers:segment')->withoutOverlapping()->dailyAt('02:00');
         $schedule->command('orders:pay-cashback')->withoutOverlapping()->dailyAt('02:30');
         $schedule->command('assistant:close-idle')->withoutOverlapping()->hourly();
+        // Ollama forgets the cached prompt when it restarts or loads another model;
+        // a cold read takes longer than a customer waits. Cheap when already cached.
+        $schedule->command('assistant:warm')->withoutOverlapping()->runInBackground()->everyFiveMinutes()
+            ->when(fn () => filled(config('services.ollama.url')));
         $schedule->call(function () {
             Artisan::call('cache:clear');
         })->dailyAt('16:00');

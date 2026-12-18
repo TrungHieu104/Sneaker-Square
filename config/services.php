@@ -113,9 +113,17 @@ return [
         'signing_key' => env('WALLET_SIGNING_KEY'),
     ],
     // The support assistant's Claude API key. Which model answers is an admin
-    // setting, so it can change without a deploy.
+    // setting, so it can change without a deploy; a gateway in front of the API
+    // may want a prefix on that model's name.
     'anthropic' => [
         'key' => env('ANTHROPIC_API_KEY'),
+        'url' => env('ANTHROPIC_BASE_URL'),
+        'model_prefix' => env('ANTHROPIC_MODEL_PREFIX'),
+    ],
+    'ollama' => [
+        'url' => env('OLLAMA_URL'),
+        'model' => env('OLLAMA_MODEL') ?: 'qwen3:8b',
+        'key' => env('OLLAMA_API_KEY'),
     ],
     'vnpay' => [
         'url' => env('VNPAY_URL', 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html'),

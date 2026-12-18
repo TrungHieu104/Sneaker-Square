@@ -30,6 +30,8 @@ class ClaudeClient
 
     private const MAX_RETRY_DELAY_SECONDS = 2.0;
 
+    public const NO_KEY = 'ANTHROPIC_API_KEY is not set.';
+
     /**
      * @param  ClientInterface|null  $transporter  the HTTP client to send through; tests pass a fake
      */
@@ -48,21 +50,21 @@ class ClaudeClient
      *
      * @throws AssistantUnavailable
      */
-    public function ask(string $system, string $user, array $schema, int $retries = 1, ?string $model = null): ClaudeAnswer
+    public function ask(string $system, string $user, array $schema, int $retries = 1, ?string $model = null): ModelAnswer
     {
         $key = (string) config('services.anthropic.key');
 
         if ($key === '') {
-            throw new AssistantUnavailable('ANTHROPIC_API_KEY is not set.');
+            throw new AssistantUnavailable(self::NO_KEY);
         }
 
         try {
             $message = $this->client($key, $retries)->messages->create(
                 maxTokens: self::MAX_TOKENS,
                 messages: [['role' => 'user', 'content' => $user]],
-                model: $model ?? $this->settings->assistantModel(),
+                model: $this->modelFor($model),
                 outputConfig: ['effort' => self::EFFORT, 'format' => ['type' => 'json_schema', 'schema' => $schema]],
-                system: [['type' => 'text', 'text' => $system, 'cacheControl' => ['type' => 'ephemeral']]],
+                system: [['type' => 'text', 'text' => $this->withSchema($system, $schema), 'cacheControl' => ['type' => 'ephemeral']]],
             );
         } catch (AnthropicException $e) {
             throw new AssistantUnavailable('Claude did not answer: '.$e->getMessage(), 0, $e);
@@ -74,10 +76,10 @@ class ClaudeClient
 
         foreach ($message->content as $block) {
             if ($block instanceof TextBlock) {
-                $answer = json_decode($block->text, true);
+                $answer = self::decode($block->text);
 
                 if (is_array($answer)) {
-                    return new ClaudeAnswer(
+                    return new ModelAnswer(
                         $answer,
                         $message->model,
                         $message->usage->inputTokens,
@@ -92,10 +94,67 @@ class ClaudeClient
         throw new AssistantUnavailable('Claude returned no JSON answer.');
     }
 
+    public function configured(): bool
+    {
+        return (string) config('services.anthropic.key') !== '';
+    }
+
+    /**
+     * A gateway may drop output_config, so behind one the schema is also spelled out in the prompt.
+     *
+     * @param  array<string, mixed>  $schema
+     */
+    private function withSchema(string $system, array $schema): string
+    {
+        if ((string) config('services.anthropic.url') === '') {
+            return $system;
+        }
+
+        return $system."\n\nReply with one JSON object and nothing else: no prose, no code fence. It must follow this JSON schema:\n"
+            .json_encode($schema, JSON_UNESCAPED_UNICODE);
+    }
+
+    /**
+     * Without output_config enforced the JSON can arrive wrapped in prose or a
+     * code fence, so the outermost braces are read when the whole text is not JSON.
+     *
+     * @return array<mixed>|null
+     */
+    private static function decode(string $text): ?array
+    {
+        $answer = json_decode($text, true);
+
+        if (! is_array($answer)) {
+            $start = strpos($text, '{');
+            $end = strrpos($text, '}');
+            $answer = $start === false || $end === false ? null : json_decode(substr($text, $start, $end - $start + 1), true);
+        }
+
+        return is_array($answer) ? $answer : null;
+    }
+
+    /**
+     * The model name the API is sent: a gateway may route on its own prefix.
+     */
+    public function modelFor(?string $requested = null): string
+    {
+        return config('services.anthropic.model_prefix').($requested ?? $this->settings->claudeModel());
+    }
+
+    public function gatewayHost(): ?string
+    {
+        $host = parse_url((string) config('services.anthropic.url'), PHP_URL_HOST);
+
+        return is_string($host) && $host !== '' ? $host : null;
+    }
+
     private function client(string $key, int $retries): Client
     {
+        $url = (string) config('services.anthropic.url');
+
         return new Client(
             apiKey: $key,
+            baseUrl: $url === '' ? null : $url,
             requestOptions: [
                 'maxRetries' => $retries,
                 'maxRetryDelay' => self::MAX_RETRY_DELAY_SECONDS,

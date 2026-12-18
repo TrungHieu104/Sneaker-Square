@@ -43,10 +43,13 @@ class ShopSettings
 
     public const ASSISTANT_MODEL = 'assistant.model';
 
+    public const OLLAMA = 'ollama';
+
     /**
-     * The Claude models the support assistant may run on, cheapest first.
-     * Haiku is enough because Laravel looks the facts up and the model only
-     * reads and words them; a larger model reads harder questions better.
+     * The models the support assistant may run on: Claude cheapest first, then
+     * the open model on the shop's own Ollama server. Haiku is enough because
+     * Laravel looks the facts up and the model only reads and words them; a
+     * larger model reads harder questions better.
      *
      * @var array<string, string>
      */
@@ -54,6 +57,7 @@ class ShopSettings
         'claude-haiku-5-5' => 'Claude Haiku 5.5: nhanh, chi phí thấp nhất',
         'claude-sonnet-5-5' => 'Claude Sonnet 5.5: hiểu câu hỏi khó tốt hơn, chi phí khoảng 20 lần Haiku',
         'claude-opus-5-5' => 'Claude Opus 5.5: mạnh nhất, chi phí khoảng 40 lần Haiku',
+        self::OLLAMA => 'Ollama: model mã nguồn mở chạy trên máy của shop, miễn phí, chậm và kém chính xác hơn Claude',
     ];
 
     public const DEFAULT_ASSISTANT_MODEL = 'claude-haiku-5-5';
@@ -323,6 +327,17 @@ class ShopSettings
 
         // A model that was taken off the list falls back rather than failing every answer.
         return array_key_exists($model, self::ASSISTANT_MODELS) ? $model : self::DEFAULT_ASSISTANT_MODEL;
+    }
+
+    /**
+     * The Claude model for whatever still runs on Claude when Ollama answers
+     * customers, such as grouping unanswered questions.
+     */
+    public function claudeModel(): string
+    {
+        $model = $this->assistantModel();
+
+        return $model === self::OLLAMA ? self::DEFAULT_ASSISTANT_MODEL : $model;
     }
 
     public function setAssistantModel(string $model): void

@@ -20,7 +20,7 @@ class UnansweredLog
     // Enough for the questions waiting on staff at any one time; older open groups stay as they are.
     private const GROUPS_SHOWN = 40;
 
-    // Set in a bot message's meta when Claude wrote it, as opposed to a fixed sentence.
+    // Set in a bot message's meta when the model wrote it, as opposed to a fixed sentence.
     public const BY_MODEL = 'by_model';
 
     private const PROMPT = "Bạn gom các câu hỏi khách gửi cho shop giày Sneaker Square.\n"
@@ -36,6 +36,9 @@ class UnansweredLog
         'additionalProperties' => false,
     ];
 
+    // Grouping stays on Claude even when Ollama answers customers: on Ollama its
+    // own prompt would push the customers' prompt out of the cache, and the next
+    // customer would wait for all of it to be read again.
     public function __construct(private readonly ClaudeClient $claude) {}
 
     public function record(
@@ -68,7 +71,7 @@ class UnansweredLog
     }
 
     /**
-     * The customer asked for a person right after an answer Claude wrote:
+     * The customer asked for a person right after an answer the model wrote:
      * that answer did not do, so its question joins the list.
      */
     public function recordUnhappy(Conversation $conversation): void
