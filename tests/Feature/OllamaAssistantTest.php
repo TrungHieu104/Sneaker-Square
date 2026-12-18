@@ -182,6 +182,7 @@ class OllamaAssistantTest extends TestCase
         $this->assertSame('https://router.example.test/v1/chat/completions', (string) $request->getUri());
         $this->assertSame('ollama-local/qwen3:8b', $body['model']);
         $this->assertSame('json_schema', $body['response_format']['type']);
+        $this->assertSame('none', $body['reasoning_effort']);
         $this->assertSame('Bearer router-key', $request->getHeaderLine('Authorization'));
         $this->assertSame('Qwen trả lời qua router.', $modelAnswer->data['reply']);
         $this->assertSame(123, $modelAnswer->inputTokens);

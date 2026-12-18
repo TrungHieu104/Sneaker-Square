@@ -81,7 +81,12 @@ trait AssistantFixtures
      */
     private function fakeOllama(string|array|Response $reply = 'Câu trả lời của Ollama.', string $key = ''): void
     {
-        config(['services.ollama.url' => 'http://ollama.test', 'services.ollama.model' => 'qwen3:8b', 'services.ollama.key' => $key]);
+        config([
+            'services.ollama.url' => 'http://ollama.test',
+            'services.ollama.model' => 'qwen3:8b',
+            'services.ollama.key' => $key,
+            'services.ollama.api_mode' => 'native',
+        ]);
 
         $handler = new MockHandler;
         $handler->append(...array_fill(0, 20, function (RequestInterface $request) use ($reply) {

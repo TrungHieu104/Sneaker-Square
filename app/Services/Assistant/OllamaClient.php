@@ -19,6 +19,11 @@ class OllamaClient
     // short enough that a Claude timeout followed by this still fits the job's 75s.
     private const TIMEOUT_SECONDS = 25;
 
+    // 9Router's OpenAI-compatible Ollama route can take about 40s to prefill
+    // the shop's full 16K prompt, even after the model itself has been warmed.
+    // Claude's 20s timeout plus this still fits the answer job's 75s budget.
+    private const ROUTER_TIMEOUT_SECONDS = 50;
+
     private const CONNECT_TIMEOUT_SECONDS = 3;
 
     // Reading the whole prompt with nothing cached took 40 to 50s on the shop's machine.
@@ -71,7 +76,7 @@ class OllamaClient
             $payload['options']['num_predict'] = self::MAX_ANSWER_TOKENS;
         }
 
-        $body = $this->post($payload, self::TIMEOUT_SECONDS, $viaRouter);
+        $body = $this->post($payload, $viaRouter ? self::ROUTER_TIMEOUT_SECONDS : self::TIMEOUT_SECONDS, $viaRouter);
 
         $finishReason = $viaRouter
             ? ($body['choices'][0]['finish_reason'] ?? '')
@@ -144,6 +149,10 @@ class OllamaClient
             // Unloading would make the next customer wait for the model to load and read the whole prompt again.
             $payload['keep_alive'] = -1;
             $payload['options'] = ['num_ctx' => self::CONTEXT_TOKENS, 'temperature' => 0];
+        } else {
+            // 9Router's Ollama model catalog supports the OpenAI "none" effort
+            // even when its dashboard only offers Auto/Low/Medium/High.
+            $payload['reasoning_effort'] = 'none';
         }
 
         return $payload;
