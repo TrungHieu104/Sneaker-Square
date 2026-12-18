@@ -55,18 +55,36 @@ class OllamaClient
             throw new AssistantUnavailable('OLLAMA_URL is not set.');
         }
 
-        $payload = $this->chat($system, $user) + ['format' => $schema];
-        // A reply of four sentences is far below this; past it the model is
-        // rambling and would only run into the timeout.
-        $payload['options']['num_predict'] = self::MAX_ANSWER_TOKENS;
+        $viaRouter = $this->throughRouter();
+        $payload = $this->chat($system, $user);
 
-        $body = $this->post($payload, self::TIMEOUT_SECONDS);
-
-        if (($body['done_reason'] ?? '') !== 'stop') {
-            throw new AssistantUnavailable('Ollama stopped early: '.($body['done_reason'] ?? 'unknown').'.');
+        if ($viaRouter) {
+            $payload['response_format'] = [
+                'type' => 'json_schema',
+                'json_schema' => ['name' => 'assistant_reply', 'strict' => true, 'schema' => $schema],
+            ];
+            $payload['max_tokens'] = self::MAX_ANSWER_TOKENS;
+        } else {
+            $payload['format'] = $schema;
+            // A reply of four sentences is far below this; past it the model is
+            // rambling and would only run into the timeout.
+            $payload['options']['num_predict'] = self::MAX_ANSWER_TOKENS;
         }
 
-        $answer = json_decode((string) ($body['message']['content'] ?? ''), true);
+        $body = $this->post($payload, self::TIMEOUT_SECONDS, $viaRouter);
+
+        $finishReason = $viaRouter
+            ? ($body['choices'][0]['finish_reason'] ?? '')
+            : ($body['done_reason'] ?? '');
+
+        if ($finishReason !== 'stop') {
+            throw new AssistantUnavailable('Ollama stopped early: '.$finishReason.'.');
+        }
+
+        $content = $viaRouter
+            ? ($body['choices'][0]['message']['content'] ?? '')
+            : ($body['message']['content'] ?? '');
+        $answer = json_decode((string) $content, true);
 
         if (! is_array($answer)) {
             throw new AssistantUnavailable('Ollama returned no JSON answer.');
@@ -75,8 +93,8 @@ class OllamaClient
         return new ModelAnswer(
             $answer,
             'ollama/'.($body['model'] ?? $this->model()),
-            (int) ($body['prompt_eval_count'] ?? 0),
-            (int) ($body['eval_count'] ?? 0),
+            (int) ($viaRouter ? ($body['usage']['prompt_tokens'] ?? 0) : ($body['prompt_eval_count'] ?? 0)),
+            (int) ($viaRouter ? ($body['usage']['completion_tokens'] ?? 0) : ($body['eval_count'] ?? 0)),
             0,
             0,
         );
@@ -94,10 +112,16 @@ class OllamaClient
             throw new AssistantUnavailable('OLLAMA_URL is not set.');
         }
 
+        $viaRouter = $this->throughRouter();
         $payload = $this->chat($system, 'Xin chào');
-        $payload['options']['num_predict'] = 1;
 
-        $this->post($payload, self::WARM_TIMEOUT_SECONDS);
+        if ($viaRouter) {
+            $payload['max_tokens'] = 1;
+        } else {
+            $payload['options']['num_predict'] = 1;
+        }
+
+        $this->post($payload, self::WARM_TIMEOUT_SECONDS, $viaRouter);
     }
 
     /**
@@ -107,16 +131,22 @@ class OllamaClient
      */
     private function chat(string $system, string $user): array
     {
-        return [
+        $payload = [
             'model' => $this->model(),
             'messages' => [['role' => 'system', 'content' => $system], ['role' => 'user', 'content' => $user]],
             'stream' => false,
-            // Thinking first takes the answer past the timeout and adds nothing to reading looked-up facts.
-            'think' => false,
-            // Unloading would make the next customer wait for the model to load and read the whole prompt again.
-            'keep_alive' => -1,
-            'options' => ['num_ctx' => self::CONTEXT_TOKENS, 'temperature' => 0],
+            'temperature' => 0,
         ];
+
+        if (! $this->throughRouter()) {
+            // Thinking first takes the answer past the timeout and adds nothing to reading looked-up facts.
+            $payload['think'] = false;
+            // Unloading would make the next customer wait for the model to load and read the whole prompt again.
+            $payload['keep_alive'] = -1;
+            $payload['options'] = ['num_ctx' => self::CONTEXT_TOKENS, 'temperature' => 0];
+        }
+
+        return $payload;
     }
 
     /**
@@ -125,7 +155,7 @@ class OllamaClient
      *
      * @throws AssistantUnavailable
      */
-    private function post(array $payload, int $timeout): array
+    private function post(array $payload, int $timeout, bool $viaRouter = false): array
     {
         $headers = ['Content-Type' => 'application/json'];
         $key = (string) config('services.ollama.key');
@@ -141,7 +171,7 @@ class OllamaClient
         ]);
 
         try {
-            $response = $http->sendRequest(new Request('POST', $this->url().'/api/chat', $headers, (string) json_encode($payload)));
+            $response = $http->sendRequest(new Request('POST', $this->endpoint($viaRouter), $headers, (string) json_encode($payload)));
         } catch (ClientExceptionInterface|GuzzleException $e) {
             throw new AssistantUnavailable('Ollama did not answer: '.$e->getMessage(), 0, $e);
         }
@@ -156,5 +186,21 @@ class OllamaClient
     private function url(): string
     {
         return rtrim((string) config('services.ollama.url'), '/');
+    }
+
+    private function throughRouter(): bool
+    {
+        return config('services.ollama.api_mode') === '9router';
+    }
+
+    private function endpoint(bool $viaRouter): string
+    {
+        if (! $viaRouter) {
+            return $this->url().'/api/chat';
+        }
+
+        $url = $this->url();
+
+        return (str_ends_with($url, '/v1') ? $url : $url.'/v1').'/chat/completions';
     }
 }

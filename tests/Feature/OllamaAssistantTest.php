@@ -13,6 +13,7 @@ use GuzzleHttp\Client as Guzzle;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Handler\MockHandler;
 use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Console\Scheduling\Event;
@@ -153,6 +154,38 @@ class OllamaAssistantTest extends TestCase
         $this->asVisitor()->ask(self::QUESTION)->assertOk();
 
         $this->assertSame('Bearer khoa-cong', end($this->ollamaRequests)->getHeaderLine('Authorization'));
+    }
+
+    public function test_ollama_co_the_di_qua_9router_openai_endpoint(): void
+    {
+        config([
+            'services.ollama.url' => 'https://router.example.test/v1',
+            'services.ollama.model' => 'ollama-local/qwen3:8b',
+            'services.ollama.key' => 'router-key',
+            'services.ollama.api_mode' => '9router',
+        ]);
+        $answer = ['reply' => 'Qwen trả lời qua router.', 'answered' => true, 'handoff' => false, 'sources' => []];
+        $handler = new MockHandler([new Response(200, ['Content-Type' => 'application/json'], (string) json_encode([
+            'model' => 'ollama-local/qwen3:8b',
+            'choices' => [['message' => ['content' => json_encode($answer)], 'finish_reason' => 'stop']],
+            'usage' => ['prompt_tokens' => 123, 'completion_tokens' => 12],
+        ]))]);
+        $history = [];
+        $stack = HandlerStack::create($handler);
+        $stack->push(Middleware::history($history));
+        $client = new OllamaClient(new Guzzle(['handler' => $stack]));
+
+        $modelAnswer = $client->ask('system prompt', 'user prompt', ['type' => 'object']);
+
+        $request = $history[0]['request'];
+        $body = (array) json_decode((string) $request->getBody(), true);
+        $this->assertSame('https://router.example.test/v1/chat/completions', (string) $request->getUri());
+        $this->assertSame('ollama-local/qwen3:8b', $body['model']);
+        $this->assertSame('json_schema', $body['response_format']['type']);
+        $this->assertSame('Bearer router-key', $request->getHeaderLine('Authorization'));
+        $this->assertSame('Qwen trả lời qua router.', $modelAnswer->data['reply']);
+        $this->assertSame(123, $modelAnswer->inputTokens);
+        $this->assertSame(12, $modelAnswer->outputTokens);
     }
 
     public function test_claude_loi_thi_ollama_tra_loi_thay_va_trace_ghi_ly_do(): void
