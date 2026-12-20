@@ -2,7 +2,7 @@
 
 **Đề tài:** Xây dựng website thương mại điện tử bán giày thể thao tích hợp AI gợi ý sản phẩm và quản lý thông minh
 
-Báo cáo ghi độ phủ của bộ test tự động trên thư mục `app/`, đo ngày 13/12/2026 trên commit 7fe9138. Số liệu từng class nằm trong coverage.txt cùng thư mục.
+Báo cáo ghi độ phủ của bộ test tự động trên thư mục `app/`, đo ngày 16/12/2026 trên commit 5b85a9e. Số liệu từng class nằm trong coverage.txt cùng thư mục.
 
 ## 1. Cách đo
 
@@ -12,9 +12,9 @@ Lệnh: `XDEBUG_MODE=coverage php vendor/bin/phpunit --coverage-text`. PHPUnit c
 
 | Chỉ số | Đã phủ / tổng | Tỉ lệ |
 |---|---|---|
-| Dòng lệnh | 10.361 / 10.943 | 94,68% |
-| Method (phủ toàn bộ method) | 1.408 / 1.632 | 86,27% |
-| Class (phủ toàn bộ class) | 218 / 314 | 69,43% |
+| Dòng lệnh | 10.506 / 11.085 | 94,78% |
+| Method (phủ toàn bộ method) | 1.425 / 1.649 | 86,42% |
+| Class (phủ toàn bộ class) | 220 / 316 | 69,62% |
 
 Ngưỡng cam kết M3 là ≥ 70% độ phủ dòng; ngưỡng Mức 5 của rubric là ≥ 70% cho mô-đun cốt lõi. Cả hai đều đạt.
 
@@ -24,8 +24,8 @@ Theo thư mục cấp 1:
 
 | Mô-đun | Dòng đã phủ | Tổng dòng | Tỉ lệ |
 |---|---|---|---|
-| app/Http | 5.196 | 5.589 | 92,97% |
-| app/Services | 3.489 | 3.573 | 97,65% |
+| app/Http | 5.214 | 5.604 | 93,04% |
+| app/Services | 3.616 | 3.700 | 97,73% |
 | app/Actions | 511 | 526 | 97,15% |
 | app/Models | 363 | 398 | 91,21% |
 | app/Console | 370 | 392 | 94,39% |
@@ -44,10 +44,10 @@ Mô-đun cốt lõi (từ 80 dòng trở lên):
 
 | Mô-đun cốt lõi | Dòng đã phủ | Tổng dòng | Tỉ lệ |
 |---|---|---|---|
-| app/Http/Controllers | 3.793 | 4.116 | 92,15% |
+| app/Http/Controllers | 3.811 | 4.131 | 92,25% |
 | app/Http/Requests | 1.354 | 1.421 | 95,29% |
 | app/Services/Assistant | 780 | 802 | 97,26% |
-| app/Services/Analytics | 453 | 454 | 99,78% |
+| app/Services/Analytics | 580 | 581 | 99,83% |
 | app/Console/Commands | 355 | 377 | 94,16% |
 | app/Services/Shipping | 334 | 354 | 94,35% |
 | app/Services/CartReminders | 292 | 292 | 100,00% |
