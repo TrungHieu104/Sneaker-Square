@@ -120,7 +120,7 @@ Quy ước trên các sơ đồ:
 | UC-A21 | Đổi mật khẩu từ trang tài khoản | Khách hàng; Máy chủ thư | 5 |
 | UC-A22 | Quản lý địa chỉ giao hàng | Khách hàng; GHN | 6 |
 | UC-A23 | Chọn cách thu thập thông tin truy cập | Khách vãng lai, Khách hàng | 6 |
-| UC-B01 | Đặt hàng | Khách hàng; GHN | 6 |
+| UC-B01 | Đặt hàng | Khách hàng; GHN | 9 |
 | UC-B02 | Thanh toán trực tuyến qua VNPay hoặc MoMo | Khách hàng; Cổng thanh toán | 5 |
 | UC-B03 | Nhận kết quả thanh toán từ cổng (return URL và IPN) | Cổng thanh toán; Khách hàng | 7 |
 | UC-B04 | Thanh toán đơn bằng ví SPay | Khách hàng | 5 |
@@ -1309,7 +1309,7 @@ Luồng chính:
 
 **Mô tả:** Khách chuyển giỏ hàng thành đơn, với phí vận chuyển do GHN báo theo địa chỉ và cân nặng.
 
-**Tiền điều kiện:** Khách đã đăng nhập bằng tài khoản đang hoạt động, giỏ không rỗng, địa chỉ mặc định có đủ quận và phường.
+**Tiền điều kiện:** Khách đã đăng nhập bằng tài khoản đang hoạt động, giỏ không rỗng, địa chỉ mặc định có đủ tỉnh, quận/huyện và phường/xã theo danh mục địa chỉ ba cấp của GHN.
 
 **Hậu điều kiện:** Có đơn Chờ xác nhận, kho và lượt mã giảm giá đã bị trừ, giỏ được xoá.
 
@@ -1331,7 +1331,7 @@ Luồng chính:
 
 - Một dòng hết hàng lúc trừ kho: huỷ toàn bộ giao dịch.
 
-- Mã giảm giá không còn hợp lệ: đơn vẫn tạo nhưng không giảm.
+- Mã giảm giá không còn hợp lệ: không tạo đơn, mã bị bỏ khỏi giỏ và khách thấy tổng tiền mới rồi đặt lại.
 
 - Bấm "Đặt hàng" hai lần hoặc gửi lại form cùng phiên đặt hàng (checkout_token): khoá phiên đặt hàng, không tạo đơn trùng và chuyển về đơn đã đặt.
 
@@ -1351,7 +1351,13 @@ Luồng chính:
 
 5.  AC5. Cho giỏ có dòng thứ hai vượt tồn kho, khi đặt hàng, thì không có đơn hay chi tiết đơn nào được ghi, tồn kho dòng đầu và lượt dùng mã giảm giá giữ nguyên.
 
-6.  AC6. Cho mã giảm giá đã quá ngày kết thúc, khi đặt hàng, thì đơn có giảm giá bằng 0 và không gắn mã giảm giá.
+6.  AC6. Cho mã giảm giá đã quá ngày kết thúc, khi đặt hàng, thì không có đơn nào được tạo và khách được đưa về trang thanh toán với thông báo tổng tiền đã thay đổi.
+
+7.  AC7. Cho khách gửi hai lần yêu cầu đặt hàng cùng checkout_token, khi cả hai tới máy chủ, thì chỉ có một đơn, tồn kho bị trừ một lần và mã giảm giá dùng một lượt.
+
+8.  AC8. Cho giá sản phẩm tăng sau khi khách mở trang thanh toán, khi đặt hàng, thì không có đơn nào được tạo và khách được đưa về trang thanh toán với thông báo tổng tiền đã thay đổi.
+
+9.  AC9. Cho máy chủ mail lỗi, khi khách đặt đơn COD, thì đơn vẫn được tạo, khách về trang đặt hàng thành công và lỗi gửi mail được ghi log.
 
 **Quy tắc nghiệp vụ:** BR-DH-01 đến BR-DH-07, BR-GH-01 đến BR-GH-03, BR-TT-19.
 
